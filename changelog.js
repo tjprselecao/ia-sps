@@ -16,6 +16,9 @@
    em diante são escritas à mão, junto com o commit da versão. */
 
 const CHANGELOG = [
+  { v:"3.32", data:"2026-12-07", titulo:"Ponto 18: cotista com nota a partir de 4,80 é convocado para a entrevista",
+    itens:["A Fábrica de Provas marca como REPROVADO todo candidato com nota abaixo de 6, inclusive o cotista admitido com nota até 20% inferior. O Ponto 18 passa a convocar o cotista de qualquer das quatro reservas com nota da prova de 4,80 a 5,99, encaixado na lista pela nota, com aviso nominal para conferência.",
+           "A regra fica ligada por padrão e pode ser desligada em \"Mais opções\", abaixo da escolha da planilha. Desligada, esses cotistas são descartados, também com aviso. Eliminados, desclassificados e ausentes continuam descartados."] },
   { v:"3.31", data:"2026-12-03", titulo:"Classificação da Residência: importação de notas por PDF",
     itens:["O item opcional 1.1 aceita o edital de convocação ou o resultado das entrevistas. A coluna NOTA da convocação preenche a nota da prova. As notas identificadas como de entrevista preenchem o campo da entrevista.",
            "Ao processar a lista, os inscritos identificados pelo nome aparecem marcados, com as notas disponíveis para conferência e edição. Quem aparece na ampla e nas cotas conta uma vez. A ferramenta avisa sobre homônimos, nomes ausentes, linhas ilegíveis e notas divergentes."] },

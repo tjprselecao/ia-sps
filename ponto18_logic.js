@@ -248,6 +248,38 @@ function mapReserva(v){
   return { code:r.codigos.join(', '), desconhecidos:r.desconhecidos };
 }
 
+/* Cota na nota mínima: o edital admite à entrevista o cotista (qualquer das
+   quatro reservas) com nota da prova até 20% inferior à mínima de 6, ou seja,
+   a partir de 4,80. A Fábrica de Provas não conhece a regra e marca esse
+   cotista como REPROVADO. A conta é em centésimos inteiros porque 6*0,8 dá
+   4,800000000000001 em ponto flutuante. */
+var NOTA_MINIMA=6;
+var NOTA_MINIMA_COTA_CENT=Math.round(NOTA_MINIMA*0.8*100);
+
+// Linha REPROVADO que a regra da cota alcança -> {reserva, nota}; senão null.
+// Eliminado, desclassificado e ausente nunca entram, mesmo sendo cotistas.
+function casoCotaAbaixoMinima(classificacao, prova, grupoCadastro){
+  if(!/REPROV/.test(classificacao) || /ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)) return null;
+  var reserva=mapReserva(grupoCadastro).code;
+  var nota=paraNumero(prova);
+  if(!reserva || nota==null) return null;
+  var cent=Math.round(nota*100);
+  if(cent<NOTA_MINIMA_COTA_CENT || cent>=NOTA_MINIMA*100) return null;
+  return { reserva:reserva, nota:nota };
+}
+
+// Encaixa cada cotista resgatado antes do primeiro convocado com nota menor,
+// sem mexer na ordem dos demais.
+function encaixarPorNota(lista, novos){
+  novos.forEach(function(c){
+    var pos=lista.length;
+    for(var k=0;k<lista.length;k++){
+      if(lista[k].nota!=null && lista[k].nota<c.nota){ pos=k; break; }
+    }
+    lista.splice(pos,0,c);
+  });
+}
+
 // Cabeçalhos aceitos para cada campo do relatório da Fábrica de Provas.
 var COLS_RELATORIO={
   classificacao:['CLASSIFICACAO','CLASSIFICACAO FINAL','CLASS','COLOCACAO','SITUACAO'],
@@ -358,6 +390,8 @@ function importarRelatorio(aoa){
   }
 
   var cands=[], avisos=[], descartados=0, temReserva=false;
+  var cotaNota=$('p18CotaNota').checked, resgatados=[], avisosCota=[];
+  var limiteCota=fmtNota(NOTA_MINIMA_COTA_CENT/100);
 
   for(var i=cab.indice+1; i<aoa.length; i++){
     var linha=aoa[i]||[];
@@ -368,7 +402,19 @@ function importarRelatorio(aoa){
     if(!nome && !inscricao) continue;                       // linha em branco
 
     var classificacao=normHeader(cel('classificacao'));
-    if(/REPROV|ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)){ descartados++; continue; }
+    var pelaCota=false;
+    if(/REPROV|ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)){
+      var caso=casoCotaAbaixoMinima(classificacao, cel('prova'), cel('grupoCadastro'));
+      if(!caso){ descartados++; continue; }
+      var quem=nome.toUpperCase()+' (reserva '+caso.reserva+', nota '+fmtNota(caso.nota)+')';
+      if(!cotaNota){
+        descartados++;
+        avisosCota.push('Linha '+(i+1)+' da planilha: '+quem+' — cotista com nota entre '+limiteCota+' e '+fmtNota(NOTA_MINIMA)+' marcado como REPROVADO pela Fábrica de Provas foi descartado, porque a regra da cota está desligada em “Mais opções”.');
+        continue;
+      }
+      pelaCota=true;
+      avisosCota.push('Linha '+(i+1)+' da planilha: '+quem+' — marcado como REPROVADO pela Fábrica de Provas, mas convocado pela regra da cota (nota mínima de '+limiteCota+' para cotistas). Confira.');
+    }
 
     var c=novoCand();
     c.inscricao=inscricao;
@@ -389,8 +435,10 @@ function importarRelatorio(aoa){
     }
     if(!c.inscricao) avisos.push('Linha '+(i+1)+' da planilha ('+nome+'): inscrição em branco ou não numérica.');
 
-    cands.push(c);
+    (pelaCota ? resgatados : cands).push(c);
   }
+  encaixarPorNota(cands, resgatados);
+  avisos=avisosCota.concat(avisos);
 
   if(!cands.length){
     status('<strong>Nenhum candidato aproveitado.</strong> A planilha foi lida, mas todas as linhas ou estavam vazias ou constavam como reprovadas ('+descartados+' descartada(s)).','warn');
@@ -414,6 +462,7 @@ function importarRelatorio(aoa){
   renderQuadro();
 
   var msg='<strong>'+cands.length+' convocado(s)</strong> importado(s)';
+  if(resgatados.length) msg+=', dos quais <strong>'+resgatados.length+' cotista(s)</strong> marcado(s) como REPROVADO pela Fábrica e convocado(s) pela regra da cota';
   if(descartados) msg+=' — <strong>'+descartados+'</strong> reprovado(s) descartado(s)';
   msg+='. A coluna RESERVA foi '+(temReserva?'ligada (há cotistas na lista)':'mantida desligada (nenhum cotista na lista)')+'.';
   if(avisos.length) msg+=' Há <strong>'+avisos.length+' ponto(s)</strong> para conferir logo abaixo da tabela.';
@@ -2112,6 +2161,11 @@ function iniciar(){
       status('Não foi possível ler a planilha ('+esc(err.message||err)+'). Confira se é o arquivo .xlsx baixado na Fábrica de Provas.','warn');
     }
     e.target.value='';
+  });
+  alternarPainel('p18BtnMaisOpcoes','p18MaisOpcoes','Mais opções','Menos opções');
+  $('p18CotaNota').addEventListener('change', function(){
+    if(estado.cands.length)
+      status('A mudança na regra da cota vale para o próximo envio da planilha. Envie o relatório de novo para aplicá-la; a alocação dos dias recomeça.','warn');
   });
   $('p18BtnExportar').addEventListener('click', exportarRascunho);
   $('p18BtnAbrirRascunho').addEventListener('click', function(){ $('p18Rascunho').click(); });

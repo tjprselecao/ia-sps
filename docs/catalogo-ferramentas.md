@@ -110,6 +110,7 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 **Como funciona**
 - Lê o .xlsx (`lerPlanilha` + `localizarCabecalho`).
 - Descarta reprovados, eliminados, desclassificados e ausentes.
+- **Cota na nota mínima** (desde a v3.32; caixa `p18CotaNota`, marcada por padrão e escondida atrás do botão "Mais opções" do passo 1): a Fábrica marca como REPROVADO todo mundo abaixo de 6, inclusive o cotista admitido com nota até 20% inferior. `casoCotaAbaixoMinima` resgata a linha só com REPROVADO (nunca eliminado, desclassificado ou ausente), com reserva reconhecida no GRUPO CADASTRO (as quatro, VS inclusive) e nota da coluna PROVA de 4,80 a 5,99 (`NOTA_MINIMA` = 6; conta em centésimos inteiros). O resgatado entra pela nota (`encaixarPorNota`: antes do primeiro convocado com nota menor) e gera aviso nominal. Com a caixa desmarcada, o caso é descartado, também com aviso. Mudar a caixa vale para o próximo envio da planilha. A regra é própria do estágio: não usa a coluna "Mínima" nem o código da Convocação da Residência.
 - A reserva vem do grupo do cadastro (`mapReserva`, sobre `TJPRCore.reconhecerReserva`).
 - **Modelo de dados:**
   - cada candidato guarda um `diaId`;
