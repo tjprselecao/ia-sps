@@ -4,8 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lançamento de Notas — Processo Seletivo de Estagiários — TJPR</title>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;">
+<!-- INÍCIO DO BLOCO PARA COLAR NO LIFERAY (copie daqui até o comentário FIM) -->
 <style>
-  :root{
+  /* Contêiner principal escopado para uso embutido no Liferay do TJPR sem afetar o portal */
+  #tjpr-lancanota{
     /* Paleta institucional do TJPR e tokens da página Estagiário - TJPR */
     --ln-navy: #002a3a;
     --ln-navy-t: #e3eaed;
@@ -31,22 +35,7 @@
     --ln-white: #ffffff;
     --ln-shadow: 0 0.2rem 0.8rem rgba(23, 40, 52, 0.12);
     --ln-r: 1px;
-  }
 
-  *{ box-sizing:border-box; }
-
-  body{
-    margin:0;
-    padding:0;
-    background:var(--ln-white);
-    color:var(--ln-txt);
-    font-family:'Lato', Arial, Helvetica, sans-serif;
-    font-size:16px;
-    line-height:1.6;
-  }
-
-  /* Contêiner principal escopado para uso embutido no site do TJPR */
-  #tjpr-lancanota{
     width:100%;
     max-width:980px;
     margin:0 auto;
@@ -56,6 +45,13 @@
     font-family:'Lato', Arial, Helvetica, sans-serif;
     font-size:16px;
     line-height:1.6;
+  }
+
+  #tjpr-lancanota,
+  #tjpr-lancanota *,
+  #tjpr-lancanota *::before,
+  #tjpr-lancanota *::after{
+    box-sizing:border-box;
   }
 
   #tjpr-lancanota button,
@@ -637,8 +633,6 @@
     .folha-tabela tr{ break-inside:avoid; page-break-inside:avoid; }
   }
 </style>
-</head>
-<body>
 <div id="tjpr-lancanota">
 
   <!-- Abertura compacta no padrão visual de Estagiário - TJPR -->
@@ -832,9 +826,6 @@
     + 'FLRzMOVHDL4a1kamurfaY/OW6Vxb448sDbjd9Ca7mkpaGxpWP//Z';
 
   const $ = id => document.getElementById(id);
-  const esc = s => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   function mascaraSei(v){
     const d = String(v == null ? '' : v).replace(/\D/g, '').slice(0, 20);
@@ -882,29 +873,54 @@
     candidatos: [{ nome: '', nota: '' }]
   };
 
+  /* Helpers DOM nativos: evita atribuição direta de HTML, removida pelo filtro anti-XSS do Liferay */
+  function limparNo(no){
+    while(no && no.firstChild) no.removeChild(no.firstChild);
+  }
+
+  function criar(tag, attrs, texto){
+    const el = document.createElement(tag);
+    if(attrs){
+      Object.keys(attrs).forEach(k => {
+        if(k === 'className') el.className = attrs[k];
+        else if(k === 'value') el.value = attrs[k];
+        else el.setAttribute(k, attrs[k]);
+      });
+    }
+    if(texto != null) el.textContent = texto;
+    return el;
+  }
+
   function mostrarAviso(mensagens){
     const box = $('lnAviso');
+    limparNo(box);
     if(!mensagens || !mensagens.length){
       box.className = 'ln-aviso';
-      box.innerHTML = '';
       return;
     }
     box.className = 'ln-aviso visivel';
-    box.innerHTML = mensagens.length === 1
-      ? '<strong>Atenção:</strong> ' + esc(mensagens[0])
-      : '<strong>Confira antes de baixar o PDF:</strong><ul>'
-        + mensagens.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+    if(mensagens.length === 1){
+      box.appendChild(criar('strong', null, 'Atenção:'));
+      box.appendChild(document.createTextNode(' ' + mensagens[0]));
+      return;
+    }
+    box.appendChild(criar('strong', null, 'Confira antes de baixar o PDF:'));
+    const ul = criar('ul');
+    mensagens.forEach(m => ul.appendChild(criar('li', null, m)));
+    box.appendChild(ul);
   }
 
-  function mostrarStatus(html){
+  function mostrarStatus(nomeArquivo){
     const box = $('lnPdfStatus');
-    if(!html){
+    limparNo(box);
+    if(!nomeArquivo){
       box.className = 'ln-status no-print';
-      box.innerHTML = '';
       return;
     }
     box.className = 'ln-status no-print visivel';
-    box.innerHTML = html;
+    box.appendChild(document.createTextNode('Arquivo '));
+    box.appendChild(criar('strong', null, nomeArquivo));
+    box.appendChild(document.createTextNode(' gerado e baixado. Junte-o ao processo no SEI!TJPR e encaminhe à Divisão de Estágio (DSERFTA).'));
   }
 
   function tituloEtapaDocumento(etapa){
@@ -914,14 +930,49 @@
 
   function renderTabela(){
     const tbody = $('lnCorpo');
-    tbody.innerHTML = estado.candidatos.map((c, i) =>
-      '<tr>'
-      + '<td class="col-ord">' + (i + 1) + '</td>'
-      + '<td><input type="text" class="in-nome" data-i="' + i + '" value="' + esc(c.nome) + '" placeholder="Nome completo do candidato" autocomplete="off"></td>'
-      + '<td class="col-nota"><input type="text" class="in-nota" data-i="' + i + '" value="' + esc(c.nota) + '" placeholder="0,00" inputmode="decimal" autocomplete="off"></td>'
-      + '<td class="col-acao"><button type="button" class="ln-btn-rem" data-rem="' + i + '" title="Remover linha" aria-label="Remover linha ' + (i + 1) + '">✕</button></td>'
-      + '</tr>'
-    ).join('');
+    limparNo(tbody);
+    const frag = document.createDocumentFragment();
+    estado.candidatos.forEach((c, i) => {
+      const tr = criar('tr');
+
+      tr.appendChild(criar('td', { className: 'col-ord' }, String(i + 1)));
+
+      const tdNome = criar('td');
+      tdNome.appendChild(criar('input', {
+        type: 'text',
+        className: 'in-nome',
+        'data-i': String(i),
+        value: c.nome,
+        placeholder: 'Nome completo do candidato',
+        autocomplete: 'off'
+      }));
+      tr.appendChild(tdNome);
+
+      const tdNota = criar('td', { className: 'col-nota' });
+      tdNota.appendChild(criar('input', {
+        type: 'text',
+        className: 'in-nota',
+        'data-i': String(i),
+        value: c.nota,
+        placeholder: '0,00',
+        inputmode: 'decimal',
+        autocomplete: 'off'
+      }));
+      tr.appendChild(tdNota);
+
+      const tdAcao = criar('td', { className: 'col-acao' });
+      tdAcao.appendChild(criar('button', {
+        type: 'button',
+        className: 'ln-btn-rem',
+        'data-rem': String(i),
+        title: 'Remover linha',
+        'aria-label': 'Remover linha ' + (i + 1)
+      }, '✕'));
+      tr.appendChild(tdAcao);
+
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
     atualizarContagem();
     renderPrevia();
   }
@@ -939,37 +990,55 @@
     const preenchidos = estado.candidatos.filter(c => c.nome.trim() || c.nota.trim());
     const ordenados = ordenarAlfabeticamente(preenchidos);
 
-    let h = '<p class="folha-logo"><img src="' + LOGO_TJPR + '" alt="Tribunal de Justiça do Estado do Paraná"></p>';
-    h += '<p class="folha-cab folha-cab-tribunal">TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ</p>';
-    h += '<p class="folha-cab">' + esc(tituloEtapaDocumento(etapa)) + '</p>';
-    h += '<p class="folha-cab">SEI!TJPR N° ' + esc(sei || '________________________') + '</p>';
-    h += '<p class="folha-cab folha-cab-ultimo">' + esc(unidade ? unidade.toUpperCase() : 'UNIDADE NÃO INFORMADA') + '</p>';
+    const folha = $('lnFolha');
+    limparNo(folha);
+    const frag = document.createDocumentFragment();
 
-    h += '<table class="folha-tabela" border="1" cellspacing="0">'
-      + '<thead><tr><th style="width:58pt;">ORDEM</th><th>NOME</th><th style="width:78pt;">NOTA</th></tr></thead><tbody>';
+    const pLogo = criar('p', { className: 'folha-logo' });
+    pLogo.appendChild(criar('img', { src: LOGO_TJPR, alt: 'Tribunal de Justiça do Estado do Paraná' }));
+    frag.appendChild(pLogo);
 
+    frag.appendChild(criar('p', { className: 'folha-cab folha-cab-tribunal' }, 'TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ'));
+    frag.appendChild(criar('p', { className: 'folha-cab' }, tituloEtapaDocumento(etapa)));
+    frag.appendChild(criar('p', { className: 'folha-cab' }, 'SEI!TJPR N° ' + (sei || '________________________')));
+    frag.appendChild(criar('p', { className: 'folha-cab folha-cab-ultimo' }, unidade ? unidade.toUpperCase() : 'UNIDADE NÃO INFORMADA'));
+
+    const tabela = criar('table', { className: 'folha-tabela', border: '1', cellspacing: '0' });
+    const thead = criar('thead');
+    const trHead = criar('tr');
+    trHead.appendChild(criar('th', { style: 'width:58pt;' }, 'ORDEM'));
+    trHead.appendChild(criar('th', null, 'NOME'));
+    trHead.appendChild(criar('th', { style: 'width:78pt;' }, 'NOTA'));
+    thead.appendChild(trHead);
+    tabela.appendChild(thead);
+
+    const tbody = criar('tbody');
     if(!ordenados.length){
-      h += '<tr><td colspan="3" class="folha-vazio">Preencha ao menos um candidato no Passo 2.</td></tr>';
+      const trVazio = criar('tr');
+      trVazio.appendChild(criar('td', { colspan: '3', className: 'folha-vazio' }, 'Preencha ao menos um candidato no Passo 2.'));
+      tbody.appendChild(trVazio);
     } else {
       ordenados.forEach((c, idx) => {
         const n = paraNumero(c.nota);
         const notaTxt = (n !== null && n >= 0 && n <= 10) ? fmtNota(n) : c.nota.trim();
-        h += '<tr>'
-          + '<td class="c">' + (idx + 1) + '</td>'
-          + '<td class="n">' + esc(c.nome.trim().toUpperCase()) + '</td>'
-          + '<td class="c">' + esc(notaTxt) + '</td>'
-          + '</tr>';
+        const tr = criar('tr');
+        tr.appendChild(criar('td', { className: 'c' }, String(idx + 1)));
+        tr.appendChild(criar('td', { className: 'n' }, c.nome.trim().toUpperCase()));
+        tr.appendChild(criar('td', { className: 'c' }, notaTxt));
+        tbody.appendChild(tr);
       });
     }
-    h += '</tbody></table>';
+    tabela.appendChild(tbody);
+    frag.appendChild(tabela);
 
     const agora = new Date();
-    h += '<p class="folha-rodape">Notas informadas por '
-      + esc(responsavel || '________________________')
+    const txtRodape = 'Notas informadas por '
+      + (responsavel || '________________________')
       + ', em ' + agora.toLocaleDateString('pt-BR') + ' às '
-      + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.</p>';
+      + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.';
+    frag.appendChild(criar('p', { className: 'folha-rodape' }, txtRodape));
 
-    $('lnFolha').innerHTML = h;
+    folha.appendChild(frag);
   }
 
   function adicionarLinhas(quantidade, focar){
@@ -1424,7 +1493,7 @@
       const nomeArquivo = nomeArquivoPdf(estado);
       const bytes = construirPdf(estado);
       baixarArquivo(nomeArquivo, bytes, 'application/pdf');
-      mostrarStatus('Arquivo <strong>' + esc(nomeArquivo) + '</strong> gerado e baixado. Junte-o ao processo no SEI!TJPR e encaminhe à Divisão de Estágio (DSERFTA).');
+      mostrarStatus(nomeArquivo);
     } catch(err){
       console.error('Falha ao gerar o PDF:', err);
       mostrarStatus('');
@@ -1560,6 +1629,8 @@
 
   $('lnBtnPdf').addEventListener('click', baixarPdf);
 
+  mostrarAviso([]);
+  mostrarStatus('');
   renderTabela();
 
   /* Funções puras expostas para depuração/testes */
@@ -1569,5 +1640,6 @@
   };
 })();
 </script>
+<!-- FIM DO BLOCO PARA COLAR NO LIFERAY -->
 </body>
 </html>
