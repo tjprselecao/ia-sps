@@ -39,7 +39,7 @@
     width:100%;
     max-width:980px;
     margin:0 auto;
-    padding:16px 16px 36px;
+    padding:16px 16px 88px;
     background:var(--ln-white);
     color:var(--ln-txt);
     font-family:'Lato', Arial, Helvetica, sans-serif;
@@ -512,6 +512,7 @@
     color:var(--ln-txt);
     font-size:14px;
     line-height:1.55;
+    scroll-margin-top:140px;
   }
   .ln-aviso.visivel{ display:block; }
   .ln-aviso strong{ color:var(--ln-coral-txt); }
@@ -528,9 +529,21 @@
     color:var(--ln-navy);
     font-size:14px;
     line-height:1.5;
+    scroll-margin-top:140px;
   }
   .ln-status.visivel{ display:block; }
   .ln-status strong{ color:var(--ln-navy); }
+  .ln-link-dl{
+    display:inline-block;
+    margin-left:6px;
+    color:#00717a;
+    font-weight:700;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+  .ln-link-dl:hover{
+    color:var(--ln-navy);
+  }
 
   /* Prévia fiel à folha oficial A4 que será baixada como arquivo PDF */
   .folha-moldura{
@@ -743,6 +756,7 @@
       </button>
       <span class="ln-pdf-dica">Gera e baixa o arquivo <strong>.pdf</strong> em A4 diretamente — texto selecionável e sem cabeçalhos do navegador.</span>
     </div>
+    <div id="lnAvisoPdf" class="ln-aviso no-print" role="alert"></div>
     <div id="lnPdfStatus" class="ln-status no-print" role="status" aria-live="polite"></div>
     <div class="folha-moldura">
       <article id="lnFolha" class="folha-pdf" aria-label="Prévia do documento para PDF"></article>
@@ -891,14 +905,23 @@
     return el;
   }
 
-  function mostrarAviso(mensagens){
-    const box = $('lnAviso');
+  let urlBlobAtiva = '';
+
+  function revogarBlobAtivo(){
+    if(urlBlobAtiva){
+      try{ URL.revokeObjectURL(urlBlobAtiva); } catch(_){}
+      urlBlobAtiva = '';
+    }
+  }
+
+  function preencherAviso(box, mensagens, classeBase){
+    if(!box) return;
     limparNo(box);
     if(!mensagens || !mensagens.length){
-      box.className = 'ln-aviso';
+      box.className = classeBase;
       return;
     }
-    box.className = 'ln-aviso visivel';
+    box.className = classeBase + ' visivel';
     if(mensagens.length === 1){
       box.appendChild(criar('strong', null, 'Atenção:'));
       box.appendChild(document.createTextNode(' ' + mensagens[0]));
@@ -910,10 +933,20 @@
     box.appendChild(ul);
   }
 
-  function mostrarStatus(nomeArquivo){
+  function mostrarAviso(mensagens, tambemNoPdf){
+    preencherAviso($('lnAviso'), mensagens, 'ln-aviso');
+    if(!mensagens || !mensagens.length){
+      preencherAviso($('lnAvisoPdf'), [], 'ln-aviso no-print');
+    } else if(tambemNoPdf){
+      preencherAviso($('lnAvisoPdf'), mensagens, 'ln-aviso no-print');
+    }
+  }
+
+  function mostrarStatus(nomeArquivo, urlBlob){
     const box = $('lnPdfStatus');
     limparNo(box);
     if(!nomeArquivo){
+      revogarBlobAtivo();
       box.className = 'ln-status no-print';
       return;
     }
@@ -921,6 +954,17 @@
     box.appendChild(document.createTextNode('Arquivo '));
     box.appendChild(criar('strong', null, nomeArquivo));
     box.appendChild(document.createTextNode(' gerado e baixado. Junte-o ao processo no SEI!TJPR e encaminhe à Divisão de Estágio (DSERFTA).'));
+    if(urlBlob){
+      box.appendChild(document.createTextNode(' Se o download não iniciou automaticamente:'));
+      box.appendChild(criar('a', {
+        className: 'ln-link-dl',
+        href: urlBlob,
+        download: nomeArquivo,
+        'data-senna-off': 'true',
+        rel: 'noopener'
+      }, 'clique aqui para baixar'));
+      box.appendChild(document.createTextNode('.'));
+    }
   }
 
   function tituloEtapaDocumento(etapa){
@@ -1461,23 +1505,30 @@
   }
 
   function baixarArquivo(nome, bytes, tipo){
+    revogarBlobAtivo();
     const blob = new Blob([bytes], { type: tipo });
     const url = URL.createObjectURL(blob);
+    urlBlobAtiva = url;
     const a = document.createElement('a');
     a.href = url;
     a.download = nome;
-    document.body.appendChild(a);
+    a.setAttribute('data-senna-off', 'true');
+    a.setAttribute('rel', 'noopener');
+    a.style.display = 'none';
+    const alvo = $('tjpr-lancanota') || document.body;
+    alvo.appendChild(a);
     a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    alvo.removeChild(a);
+    return url;
   }
 
   function baixarPdf(){
     const erros = validar();
     if(erros.length){
       mostrarStatus('');
-      mostrarAviso(erros);
-      $('lnAviso').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      mostrarAviso(erros, true);
+      const avisoPdf = $('lnAvisoPdf');
+      if(avisoPdf) avisoPdf.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
     mostrarAviso([]);
@@ -1492,19 +1543,24 @@
     try{
       const nomeArquivo = nomeArquivoPdf(estado);
       const bytes = construirPdf(estado);
-      baixarArquivo(nomeArquivo, bytes, 'application/pdf');
-      mostrarStatus(nomeArquivo);
+      const urlBlob = baixarArquivo(nomeArquivo, bytes, 'application/pdf');
+      mostrarStatus(nomeArquivo, urlBlob);
     } catch(err){
       console.error('Falha ao gerar o PDF:', err);
       mostrarStatus('');
-      mostrarAviso(['Não foi possível gerar o arquivo PDF (' + (err && err.message ? err.message : 'erro inesperado') + ').']);
+      mostrarAviso(['Não foi possível gerar o arquivo PDF (' + (err && err.message ? err.message : 'erro inesperado') + ').'], true);
     }
   }
+
+  const raiz = $('tjpr-lancanota');
+  if(!raiz || raiz.getAttribute('data-ln-init') === '1') return;
+  raiz.setAttribute('data-ln-init', '1');
 
   /* Eventos dos campos básicos */
   $('lnUnidade').addEventListener('input', e => {
     estado.unidade = e.target.value;
     e.target.classList.remove('campo-erro');
+    if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
     renderPrevia();
   });
@@ -1513,6 +1569,7 @@
     e.target.value = mascaraSei(e.target.value);
     estado.sei = e.target.value;
     e.target.classList.remove('campo-erro');
+    if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
     renderPrevia();
   });
@@ -1528,6 +1585,7 @@
   $('lnResponsavel').addEventListener('input', e => {
     estado.responsavel = e.target.value;
     e.target.classList.remove('campo-erro');
+    if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
     renderPrevia();
   });
