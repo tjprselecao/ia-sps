@@ -175,10 +175,11 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 ## Caixa flutuante de rascunho
 
 ```html
-<aside class="float-draft" id="xxDraft">
+<!-- Rascunho: caixa fixa, sempre recolhida ao abrir a página -->
+<aside class="float-draft collapsed" id="xxDraft">
   <div class="float-draft-head">
     <p class="float-draft-tit">Rascunho</p>
-    <button type="button" class="float-draft-toggle" aria-label="Recolher">–</button>
+    <button type="button" class="float-draft-toggle" id="xxDraftToggle" title="Abrir" aria-expanded="false">+</button>
   </div>
   <div class="float-draft-body">
     <button type="button" class="link-btn">Salvar rascunho (.json)</button>
@@ -189,7 +190,8 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 ```
 
 - Fica **fora** da `.sheet`.
-- `.collapsed` recolhe a caixa.
+- `.collapsed` recolhe a caixa. **Toda caixa começa recolhida** (padrão desde a v3.25.3, em todas as ferramentas): é uma ação ocasional e, aberta, cobriria o pé da página. Recolhida, mostra só o título e o "+"; a nota de status aparece ao abrir.
+- O botão alterna `.collapsed`, o texto ("+" / "–"), o `title` ("Abrir" / "Recolher") e o `aria-expanded`. Modelo: `ligarCaixaRascunho` em `edital_logic.js`.
 - Some na impressão.
 
 ## Diversos

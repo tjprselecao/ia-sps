@@ -16,6 +16,8 @@
    em diante são escritas à mão, junto com o commit da versão. */
 
 const CHANGELOG = [
+  { v:"3.32.1", data:"2026-12-10", titulo:"Ponto 14: caixa de rascunho começa recolhida, como previsto na 3.25.3",
+    itens:["A 3.25.3 anunciou a caixa flutuante \"Rascunho\" recolhida ao abrir o Ponto 14, mas a página publicada continuava com a caixa aberta. Agora ela começa recolhida, mostrando só o título e o \"+\", como nas demais ferramentas; um clique no \"+\" abre os botões de salvar e abrir o rascunho."] },
   { v:"3.32", data:"2026-12-07", titulo:"Ponto 18: cotista com nota a partir de 4,80 é convocado para a entrevista",
     itens:["A Fábrica de Provas marca como REPROVADO todo candidato com nota abaixo de 6, inclusive o cotista admitido com nota até 20% inferior. O Ponto 18 passa a convocar o cotista de qualquer das quatro reservas com nota da prova de 4,80 a 5,99, encaixado na lista pela nota, com aviso nominal para conferência.",
            "A regra fica ligada por padrão e pode ser desligada em \"Mais opções\", abaixo da escolha da planilha. Desligada, esses cotistas são descartados, também com aviso. Eliminados, desclassificados e ausentes continuam descartados."] },
