@@ -15,6 +15,8 @@
     --ln-teal-b: #a9d6d9;
     --ln-teal-txt: #00626a;
     --ln-mint: #49c5b1;
+    --ln-mint-i: #1d8a78;
+    --ln-mint-t: #e2f5f1;
     --ln-coral: #eb553b;
     --ln-coral-t: #fdf0ec;
     --ln-coral-b: #f7bbb1;
@@ -57,7 +59,8 @@
   }
 
   #tjpr-lancanota button,
-  #tjpr-lancanota input{
+  #tjpr-lancanota input,
+  #tjpr-lancanota select{
     font-family:'Lato', Arial, Helvetica, sans-serif;
     margin:0;
   }
@@ -255,7 +258,8 @@
     align-items:center;
     gap:8px;
   }
-  .ln-campo input{
+  .ln-campo input,
+  .ln-campo select{
     width:100%;
     padding:10px 12px;
     border:1px solid var(--ln-line-strong);
@@ -266,6 +270,12 @@
     line-height:1.4;
     transition:border-color 0.15s ease, box-shadow 0.15s ease;
   }
+  .ln-campo select{
+    cursor:pointer;
+  }
+  .ln-campo select.ln-campo-select{
+    max-width:300px;
+  }
   .ln-campo input::placeholder,
   .ln-tab input::placeholder{
     color:#7c8f96;
@@ -275,6 +285,7 @@
     font-variant-numeric:tabular-nums;
   }
   .ln-campo input:focus,
+  .ln-campo select:focus,
   .ln-tab input:focus,
   .ln-qtd-input:focus{
     outline:none;
@@ -510,7 +521,22 @@
   .ln-aviso strong{ color:var(--ln-coral-txt); }
   .ln-aviso ul{ margin:6px 0 0; padding-left:20px; }
 
-  /* Prévia da folha oficial que será salva em PDF (layout do documento preservado) */
+  /* Confirmação visível após baixar o PDF */
+  .ln-status{
+    display:none;
+    margin:14px 0 0;
+    padding:11px 15px;
+    border-left:4px solid var(--ln-mint-i);
+    border-radius:var(--ln-r);
+    background:var(--ln-mint-t);
+    color:var(--ln-navy);
+    font-size:14px;
+    line-height:1.5;
+  }
+  .ln-status.visivel{ display:block; }
+  .ln-status strong{ color:var(--ln-navy); }
+
+  /* Prévia fiel à folha oficial A4 que será baixada como arquivo PDF */
   .folha-moldura{
     margin-top:18px;
     border:1px solid var(--ln-line-strong);
@@ -519,8 +545,8 @@
     padding:34px 40px;
   }
   .folha-pdf{
-    font-family:Calibri, "Carlito", Arial, sans-serif;
-    font-size:11pt;
+    font-family:Helvetica, Arial, sans-serif;
+    font-size:10.5pt;
     line-height:1.35;
     color:#000000;
   }
@@ -543,19 +569,20 @@
     width:100%;
     border-collapse:collapse;
     margin:0;
-    font-family:Calibri, "Carlito", Arial, sans-serif;
-    font-size:11pt;
+    font-family:Helvetica, Arial, sans-serif;
+    font-size:10.5pt;
     color:#000000;
   }
   .folha-tabela th, .folha-tabela td{
-    border:1pt solid #000000;
-    padding:4pt 6pt;
+    border:0.75pt solid #000000;
+    padding:4.5pt 6pt;
     vertical-align:top;
   }
   .folha-tabela th{
     background:#eeeeee;
     font-weight:bold;
     text-align:center;
+    font-size:10pt;
   }
   .folha-tabela td.c{ text-align:center; white-space:nowrap; }
   .folha-tabela td.n{ word-break:break-word; }
@@ -595,15 +622,15 @@
     }
   }
 
-  /* Impressão / Salvar como PDF: exibe apenas a folha oficial em A4 */
+  /* Caso a pessoa use Ctrl+P no navegador, exibe apenas a folha oficial sem cabeçalho/rodapé do navegador */
   @page{
     size:A4;
-    margin:2.5cm 2cm;
+    margin:0;
   }
   @media print{
     *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body{ background:#ffffff; padding:0; }
-    #tjpr-lancanota{ max-width:none; margin:0; padding:0; }
+    #tjpr-lancanota{ max-width:none; margin:0; padding:2.2cm 2cm; }
     .no-print{ display:none !important; }
     .ln-step{ margin:0; padding:0; box-shadow:none; }
     .folha-moldura{ margin:0; border:none; padding:0; }
@@ -617,8 +644,8 @@
   <!-- Abertura compacta no padrão visual de Estagiário - TJPR -->
   <header class="ln-hero no-print">
     <p class="ln-hero-kicker">Processo Seletivo de Estagiários · TJPR</p>
-    <h1 class="ln-hero-title">Lançamento de Notas da Prova</h1>
-    <p class="ln-hero-lead">Ferramenta destinada às unidades do Tribunal de Justiça do Estado do Paraná que realizam processo seletivo de estagiários. Preencha os dados do procedimento, lance as notas da prova e gere o documento em PDF pronto para juntada no <strong>SEI!TJPR</strong> e encaminhamento à <strong>Divisão de Estágio</strong> (Divisão de Seleção de Estagiários e Residentes — DSERFTA).</p>
+    <h1 class="ln-hero-title">Lançamento de Notas</h1>
+    <p class="ln-hero-lead">Ferramenta destinada às unidades do Tribunal de Justiça do Estado do Paraná que realizam processo seletivo de estagiários. Preencha os dados do procedimento, selecione se as notas são da <strong>prova escrita</strong> ou da <strong>entrevista</strong>, lance as notas e baixe o documento em PDF pronto para juntada no <strong>SEI!TJPR</strong> e encaminhamento à <strong>Divisão de Estágio</strong> (Divisão de Seleção de Estagiários e Residentes — DSERFTA).</p>
   </header>
 
   <!-- Orientações rápidas do fluxo até o envio no SEI -->
@@ -630,21 +657,21 @@
       <h2 class="ln-guia-title">Como usar e encaminhar no SEI!TJPR</h2>
     </div>
     <ol class="ln-rota">
-      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">1</span>Informe a unidade, o SEI e o responsável</span></li>
-      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">2</span>Lance os nomes e as notas da prova</span></li>
-      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">3</span>Clique em Salvar como PDF</span></li>
+      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">1</span>Informe a unidade, o SEI, a etapa e o responsável</span></li>
+      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">2</span>Lance os nomes e as notas dos candidatos</span></li>
+      <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">3</span>Clique em Baixar PDF</span></li>
       <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">4</span>Junte o PDF no SEI!TJPR e envie à Divisão de Estágio (DSERFTA)</span></li>
     </ol>
-    <p class="ln-guia-nota">Os dados digitados permanecem apenas no seu navegador e não são enviados pela internet. Na geração do PDF, a lista de candidatos é organizada automaticamente em ordem alfabética.</p>
+    <p class="ln-guia-nota">Os dados digitados permanecem apenas no seu navegador e não são enviados pela internet. O PDF é gerado diretamente como arquivo A4 pesquisável (sem cabeçalhos do navegador), com os candidatos organizados automaticamente em ordem alfabética.</p>
   </aside>
 
-  <!-- Passo 1: identificação da unidade, do SEI e do responsável (um por linha) -->
+  <!-- Passo 1: identificação da unidade, do SEI, da etapa e do responsável (um por linha) -->
   <section class="ln-step no-print">
     <div class="ln-step-head">
       <span class="ln-step-num" aria-hidden="true">1</span>
       <h2 class="ln-step-title">Dados do processo</h2>
     </div>
-    <p class="ln-step-desc">Preencha os campos de identificação abaixo antes de lançar as notas da prova.</p>
+    <p class="ln-step-desc">Preencha os campos de identificação abaixo antes de lançar as notas.</p>
     <div class="ln-campos-lista">
       <label class="ln-campo">
         <span class="ln-campo-label">Nome da unidade<span class="ln-obrig">obrigatório</span></span>
@@ -656,6 +683,16 @@
         <span class="ln-campo-label">Número do SEI<span class="ln-obrig">obrigatório</span></span>
         <input type="text" id="lnSei" class="ln-campo-sei" placeholder="0000000-00.0000.8.16.0000" inputmode="numeric" autocomplete="off">
         <small>Formatação automática ao digitar os números.</small>
+      </label>
+
+      <label class="ln-campo">
+        <span class="ln-campo-label">Etapa da avaliação<span class="ln-obrig">obrigatório</span></span>
+        <select id="lnEtapa" class="ln-campo-select">
+          <option value="">Selecione...</option>
+          <option value="Prova escrita">Prova escrita</option>
+          <option value="Entrevista">Entrevista</option>
+        </select>
+        <small>Indica no cabeçalho do PDF e no nome do arquivo se as notas são da prova escrita ou da entrevista.</small>
       </label>
 
       <label class="ln-campo">
@@ -672,7 +709,7 @@
       <span class="ln-step-num" aria-hidden="true">2</span>
       <h2 class="ln-step-title">Candidatos e notas</h2>
     </div>
-    <p class="ln-step-desc">Informe o nome completo e a nota obtida na prova por cada candidato (de 0 a 10).</p>
+    <p class="ln-step-desc">Informe o nome completo e a nota obtida por cada candidato (de 0 a 10).</p>
     <p class="ln-dica"><strong>Digitação rápida:</strong> <strong>33</strong> vira <strong>3,30</strong>, <strong>90</strong> vira <strong>9,00</strong>, <strong>725</strong> vira <strong>7,25</strong> e <strong>10</strong> vira <strong>10,00</strong>. Pressione <strong>Enter</strong> no campo de nota da última linha para criar uma nova linha.</p>
     <div class="ln-tab-wrap">
       <table class="ln-tab">
@@ -698,20 +735,21 @@
     <div id="lnAviso" class="ln-aviso" role="alert"></div>
   </section>
 
-  <!-- Passo 3: prévia fiel e salvamento em PDF -->
+  <!-- Passo 3: prévia fiel e download direto do PDF -->
   <section class="ln-step">
     <div class="ln-step-head no-print">
       <span class="ln-step-num" aria-hidden="true">3</span>
-      <h2 class="ln-step-title">Prévia e salvamento em PDF</h2>
+      <h2 class="ln-step-title">Prévia e geração do PDF</h2>
     </div>
-    <p class="ln-step-desc no-print">Confira abaixo o documento exatamente como será salvo. Os candidatos são organizados <strong>automaticamente em ordem alfabética</strong>. Depois de salvar o arquivo PDF, junte-o ao processo no <strong>SEI!TJPR</strong> e encaminhe à <strong>Divisão de Estágio (DSERFTA)</strong>.</p>
+    <p class="ln-step-desc no-print">Confira abaixo o documento exatamente como será gerado. Os candidatos são organizados <strong>automaticamente em ordem alfabética</strong>. Depois de baixar o arquivo PDF, junte-o ao processo no <strong>SEI!TJPR</strong> e encaminhe à <strong>Divisão de Estágio (DSERFTA)</strong>.</p>
     <div class="ln-acoes no-print" style="margin-top:0;">
       <button type="button" class="ln-btn-pri" id="lnBtnPdf">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 18 15 15"/></svg>
-        <span>Salvar como PDF</span>
+        <span>Baixar PDF</span>
       </button>
-      <span class="ln-pdf-dica">Na janela de impressão, selecione <strong>Salvar como PDF</strong> em formato <strong>A4</strong>.</span>
+      <span class="ln-pdf-dica">Gera e baixa o arquivo <strong>.pdf</strong> em A4 diretamente — texto selecionável e sem cabeçalhos do navegador.</span>
     </div>
+    <div id="lnPdfStatus" class="ln-status no-print" role="status" aria-live="polite"></div>
     <div class="folha-moldura">
       <article id="lnFolha" class="folha-pdf" aria-label="Prévia do documento para PDF"></article>
     </div>
@@ -839,6 +877,7 @@
   const estado = {
     unidade: '',
     sei: '',
+    etapa: '',
     responsavel: '',
     candidatos: [{ nome: '', nota: '' }]
   };
@@ -853,8 +892,24 @@
     box.className = 'ln-aviso visivel';
     box.innerHTML = mensagens.length === 1
       ? '<strong>Atenção:</strong> ' + esc(mensagens[0])
-      : '<strong>Confira antes de salvar o PDF:</strong><ul>'
+      : '<strong>Confira antes de baixar o PDF:</strong><ul>'
         + mensagens.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+  }
+
+  function mostrarStatus(html){
+    const box = $('lnPdfStatus');
+    if(!html){
+      box.className = 'ln-status no-print';
+      box.innerHTML = '';
+      return;
+    }
+    box.className = 'ln-status no-print visivel';
+    box.innerHTML = html;
+  }
+
+  function tituloEtapaDocumento(etapa){
+    const limpa = String(etapa == null ? '' : etapa).trim();
+    return limpa ? ('LANÇAMENTO DE NOTAS — ' + limpa.toUpperCase()) : 'LANÇAMENTO DE NOTAS — ETAPA NÃO INFORMADA';
   }
 
   function renderTabela(){
@@ -879,18 +934,19 @@
   function renderPrevia(){
     const unidade = estado.unidade.trim();
     const sei = estado.sei.trim();
+    const etapa = estado.etapa.trim();
     const responsavel = estado.responsavel.trim();
     const preenchidos = estado.candidatos.filter(c => c.nome.trim() || c.nota.trim());
     const ordenados = ordenarAlfabeticamente(preenchidos);
 
     let h = '<p class="folha-logo"><img src="' + LOGO_TJPR + '" alt="Tribunal de Justiça do Estado do Paraná"></p>';
     h += '<p class="folha-cab folha-cab-tribunal">TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ</p>';
-    h += '<p class="folha-cab">LANÇAMENTO DE NOTAS</p>';
+    h += '<p class="folha-cab">' + esc(tituloEtapaDocumento(etapa)) + '</p>';
     h += '<p class="folha-cab">SEI!TJPR N° ' + esc(sei || '________________________') + '</p>';
     h += '<p class="folha-cab folha-cab-ultimo">' + esc(unidade ? unidade.toUpperCase() : 'UNIDADE NÃO INFORMADA') + '</p>';
 
     h += '<table class="folha-tabela" border="1" cellspacing="0">'
-      + '<thead><tr><th style="width:58pt;">ORDEM</th><th>NOME</th><th style="width:76pt;">NOTA</th></tr></thead><tbody>';
+      + '<thead><tr><th style="width:58pt;">ORDEM</th><th>NOME</th><th style="width:78pt;">NOTA</th></tr></thead><tbody>';
 
     if(!ordenados.length){
       h += '<tr><td colspan="3" class="folha-vazio">Preencha ao menos um candidato no Passo 2.</td></tr>';
@@ -921,6 +977,7 @@
     for(let k = 0; k < quantidade; k++){
       estado.candidatos.push({ nome: '', nota: '' });
     }
+    mostrarStatus('');
     renderTabela();
     if(focar){
       const alvo = $('lnCorpo').querySelector('.in-nome[data-i="' + inicio + '"]');
@@ -939,6 +996,10 @@
     if(!estado.sei.trim()){
       erros.push('Informe o número do SEI (Passo 1).');
       $('lnSei').classList.add('campo-erro');
+    }
+    if(!estado.etapa.trim()){
+      erros.push('Selecione a etapa da avaliação — Prova escrita ou Entrevista (Passo 1).');
+      $('lnEtapa').classList.add('campo-erro');
     }
     if(!estado.responsavel.trim()){
       erros.push('Informe o nome do responsável pelo preenchimento (Passo 1).');
@@ -975,9 +1036,377 @@
     return erros;
   }
 
-  function salvarPdf(){
+  /* ---------------- PDF 1.4 direto (sem biblioteca externa e sem impressão) ----------------
+     Baseado na implementação de referência de resultado_final_logic.js (construirPdf).
+     Produz arquivo PDF A4 retrato com texto real/selecionável (Helvetica / Helvetica-Bold),
+     logotipo oficial JPEG embutido, sem cabeçalhos nem rodapés do navegador. */
+
+  const PDF_LARGURAS = {
+    normal: ('278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 '
+      + '556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 '
+      + '778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 '
+      + '222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584').split(' ').map(Number),
+    negrito: ('278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 '
+      + '556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 '
+      + '778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 '
+      + '278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584').split(' ').map(Number)
+  };
+
+  const PDF_EQUIV_ACENTO = {
+    'À':'A','Á':'A','Â':'A','Ã':'A','Ä':'A','Ç':'C','È':'E','É':'E','Ê':'E','Ë':'E',
+    'Ì':'I','Í':'I','Î':'I','Ï':'I','Ñ':'N','Ò':'O','Ó':'O','Ô':'O','Õ':'O','Ö':'O',
+    'Ù':'U','Ú':'U','Û':'U','Ü':'U',
+    'à':'a','á':'a','â':'a','ã':'a','ä':'a','ç':'c','è':'e','é':'e','ê':'e','ë':'e',
+    'ì':'i','í':'i','î':'i','ï':'i','ñ':'n','ò':'o','ó':'o','ô':'o','õ':'o','ö':'o',
+    'ù':'u','ú':'u','û':'u','ü':'u','º':'o','ª':'a','°':'o','—':'M','–':'n'
+  };
+
+  const PDF_WINANSI = {
+    0x2013:0x96, 0x2014:0x97, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93,
+    0x201D:0x94, 0x2022:0x95, 0x2026:0x85, 0x20AC:0x80, 0x2122:0x99
+  };
+
+  function pdfLarguraTexto(txt, negrito, corpo){
+    const tabela = negrito ? PDF_LARGURAS.negrito : PDF_LARGURAS.normal;
+    let total = 0;
+    const s = String(txt == null ? '' : txt);
+    for(let i = 0; i < s.length; i++){
+      const ch = PDF_EQUIV_ACENTO[s[i]] || s[i];
+      const code = ch.charCodeAt(0);
+      total += (code >= 32 && code <= 126) ? tabela[code - 32] : 556;
+    }
+    return total * corpo / 1000;
+  }
+
+  function pdfQuebrarTexto(txt, largura, negrito, corpo){
+    const palavras = String(txt == null ? '' : txt).split(/\s+/).filter(Boolean);
+    if(!palavras.length) return [''];
+    const linhas = [];
+    let atual = '';
+    palavras.forEach(p => {
+      const tentativa = atual ? (atual + ' ' + p) : p;
+      if(pdfLarguraTexto(tentativa, negrito, corpo) <= largura){ atual = tentativa; return; }
+      if(atual){ linhas.push(atual); atual = ''; }
+      if(pdfLarguraTexto(p, negrito, corpo) <= largura){ atual = p; return; }
+      let pedaco = '';
+      for(let i = 0; i < p.length; i++){
+        if(pedaco && pdfLarguraTexto(pedaco + p[i], negrito, corpo) > largura){
+          linhas.push(pedaco);
+          pedaco = '';
+        }
+        pedaco += p[i];
+      }
+      atual = pedaco;
+    });
+    if(atual) linhas.push(atual);
+    return linhas.length ? linhas : [''];
+  }
+
+  function pdfEscaparTexto(txt){
+    const s = String(txt == null ? '' : txt);
+    let out = '';
+    for(let i = 0; i < s.length; i++){
+      const ch = s[i];
+      let code = s.charCodeAt(i);
+      if(PDF_WINANSI[code]) code = PDF_WINANSI[code];
+      if(ch === '(' || ch === ')' || ch === '\\') out += '\\' + ch;
+      else if(code < 32) out += ' ';
+      else if(code < 128) out += String.fromCharCode(code);
+      else if(code <= 255) out += '\\' + ('00' + code.toString(8)).slice(-3);
+      else out += '?';
+    }
+    return out;
+  }
+
+  function pdfBase64ParaBinario(b64){
+    const ALFA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const limpo = String(b64 || '').replace(/[^A-Za-z0-9+/]/g, '');
+    let out = '', bits = 0, acc = 0;
+    for(let i = 0; i < limpo.length; i++){
+      acc = (acc << 6) | ALFA.indexOf(limpo[i]);
+      bits += 6;
+      if(bits >= 8){ bits -= 8; out += String.fromCharCode((acc >> bits) & 0xFF); }
+    }
+    return out;
+  }
+
+  function pdfDimensoesJpeg(bin){
+    let i = 2;
+    while(i < bin.length - 9){
+      if(bin.charCodeAt(i) !== 0xFF){ i++; continue; }
+      const marcador = bin.charCodeAt(i + 1);
+      const ehSOF = (marcador >= 0xC0 && marcador <= 0xCF) && marcador !== 0xC4 && marcador !== 0xC8 && marcador !== 0xCC;
+      if(ehSOF){
+        return {
+          altura: (bin.charCodeAt(i + 5) << 8) | bin.charCodeAt(i + 6),
+          largura: (bin.charCodeAt(i + 7) << 8) | bin.charCodeAt(i + 8),
+          componentes: bin.charCodeAt(i + 9)
+        };
+      }
+      i += 2 + ((bin.charCodeAt(i + 2) << 8) | bin.charCodeAt(i + 3));
+    }
+    return null;
+  }
+
+  /* Medidas A4 retrato (em pontos: 1 pt = 1/72 pol) */
+  const PDF_PAG = { largura: 595, altura: 842, margemX: 57, margemY: 62 };
+  const PDF_COLS = [
+    { titulo: 'ORDEM', largura: 58,  alinhamento: 'centro' },
+    { titulo: 'NOME',  largura: 345, alinhamento: 'esquerda' },
+    { titulo: 'NOTA',  largura: 78,  alinhamento: 'centro' }
+  ];
+  const PDF_CORPO_CAB = 10;
+  const PDF_ALT_CAB = 22;
+  const PDF_CORPO_TAB = 10.5;
+  const PDF_ALT_LINHA = 14;
+  const PDF_PAD_X = 6;
+  const PDF_PAD_Y = 4.5;
+
+  function construirPdf(st){
+    const s = st || estado;
+    const larguraUtil = PDF_COLS.reduce((a, c) => a + c.largura, 0);
+    const x0 = (PDF_PAG.largura - larguraUtil) / 2;
+
+    const unidadeTxt = String(s.unidade || '').trim().toUpperCase();
+    const seiTxt = String(s.sei || '').trim();
+    const etapaTxt = String(s.etapa || '').trim();
+    const responsavelTxt = String(s.responsavel || '').trim();
+    const tituloDoc = tituloEtapaDocumento(etapaTxt);
+
+    const ordenados = ordenarAlfabeticamente(
+      (s.candidatos || []).filter(c => String(c.nome || '').trim() || String(c.nota || '').trim())
+    );
+
+    const linhasTabela = ordenados.map((c, idx) => {
+      const n = paraNumero(c.nota);
+      const notaFmt = (n !== null && n >= 0 && n <= 10) ? fmtNota(n) : String(c.nota || '').trim();
+      const valores = [String(idx + 1), String(c.nome || '').trim().toUpperCase(), notaFmt];
+      const celulas = valores.map((v, ci) =>
+        pdfQuebrarTexto(v, PDF_COLS[ci].largura - 2 * PDF_PAD_X, false, PDF_CORPO_TAB)
+      );
+      const maxLinhas = celulas.reduce((a, cel) => Math.max(a, cel.length), 1);
+      return { celulas, altura: maxLinhas * PDF_ALT_LINHA + 2 * PDF_PAD_Y };
+    });
+
+    /* Logotipo em JPEG */
+    let logo = null;
+    if(LOGO_TJPR){
+      const bin = pdfBase64ParaBinario(String(LOGO_TJPR).split(',')[1] || '');
+      const dim = bin ? pdfDimensoesJpeg(bin) : null;
+      if(dim && dim.largura && dim.altura) logo = { bin, dim };
+    }
+    const larguraLogo = 110;
+    const alturaLogo = logo ? (larguraLogo * logo.dim.altura / logo.dim.largura) : 0;
+
+    const unidadeLinhas = pdfQuebrarTexto(unidadeTxt || 'UNIDADE NÃO INFORMADA', larguraUtil, true, 10.5);
+    const agora = new Date();
+    const rodapeTxt = 'Notas informadas por ' + responsavelTxt
+      + ', em ' + agora.toLocaleDateString('pt-BR') + ' às '
+      + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.';
+    const rodapeLinhas = pdfQuebrarTexto(rodapeTxt, larguraUtil, false, 8.5);
+    const alturaRodape = 18 + rodapeLinhas.length * 11;
+
+    /* Mesmas distâncias usadas no desenho do cabeçalho */
+    const alturaTopo1 = (logo ? (alturaLogo + 16) : 10) + 22 + 15 + 15 + unidadeLinhas.length * 14 + 10;
+    const alturaTopoN = 26;
+    const limiteInferior = PDF_PAG.margemY + 12;
+
+    const paginas = [];
+    let atual = { linhas: [], primeira: true, temTabela: true };
+    let y = PDF_PAG.altura - PDF_PAG.margemY - alturaTopo1 - PDF_ALT_CAB;
+
+    linhasTabela.forEach(lt => {
+      if(y - lt.altura < limiteInferior){
+        paginas.push(atual);
+        atual = { linhas: [], primeira: false, temTabela: true };
+        y = PDF_PAG.altura - PDF_PAG.margemY - alturaTopoN - PDF_ALT_CAB;
+      }
+      atual.linhas.push(lt);
+      y -= lt.altura;
+    });
+    paginas.push(atual);
+
+    /* Garante espaço limpo para o rodapé na última página sem invadir a margem inferior */
+    if(y - alturaRodape < limiteInferior){
+      paginas.push({ linhas: [], primeira: false, temTabela: false });
+    }
+
+    function texto(x, yy, txt, negrito, corpo){
+      return 'BT /' + (negrito ? 'F2' : 'F1') + ' ' + corpo + ' Tf 1 0 0 1 '
+        + x.toFixed(2) + ' ' + yy.toFixed(2) + ' Tm (' + pdfEscaparTexto(txt) + ') Tj ET\n';
+    }
+    function textoCentro(yy, txt, negrito, corpo){
+      return texto((PDF_PAG.largura - pdfLarguraTexto(txt, negrito, corpo)) / 2, yy, txt, negrito, corpo);
+    }
+    function linha(xa, ya, xb, yb){
+      return xa.toFixed(2) + ' ' + ya.toFixed(2) + ' m ' + xb.toFixed(2) + ' ' + yb.toFixed(2) + ' l S\n';
+    }
+
+    const conteudos = paginas.map((pag, iPag) => {
+      let c = '0.75 w 0 G 0 g\n';
+      let yy = PDF_PAG.altura - PDF_PAG.margemY;
+
+      if(pag.primeira){
+        if(logo){
+          yy -= alturaLogo;
+          c += 'q ' + larguraLogo.toFixed(2) + ' 0 0 ' + alturaLogo.toFixed(2) + ' '
+            + ((PDF_PAG.largura - larguraLogo) / 2).toFixed(2) + ' ' + yy.toFixed(2) + ' cm /Im1 Do Q\n';
+          yy -= 16;
+        } else {
+          yy -= 10;
+        }
+        c += textoCentro(yy, 'TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ', true, 11); yy -= 22;
+        c += textoCentro(yy, tituloDoc, true, 11); yy -= 15;
+        c += textoCentro(yy, 'SEI!TJPR N° ' + seiTxt, true, 10.5); yy -= 15;
+        unidadeLinhas.forEach(l => { c += textoCentro(yy, l, true, 10.5); yy -= 14; });
+        yy -= 10;
+      } else {
+        c += '0.2 g\n' + textoCentro(yy - 10, tituloDoc + ' — continuação (página ' + (iPag + 1) + ' de ' + paginas.length + ')', true, 8.5) + '0 g\n';
+        yy -= alturaTopoN;
+      }
+
+      if(pag.temTabela){
+        /* Cabeçalho da tabela com fundo cinza claro */
+        const topoTabela = yy;
+        c += '0.93 g ' + x0.toFixed(2) + ' ' + (yy - PDF_ALT_CAB).toFixed(2) + ' '
+          + larguraUtil.toFixed(2) + ' ' + PDF_ALT_CAB.toFixed(2) + ' re f 0 g\n';
+        let xx = x0;
+        PDF_COLS.forEach(col => {
+          const largT = pdfLarguraTexto(col.titulo, true, PDF_CORPO_CAB);
+          const tx = xx + (col.largura - largT) / 2;
+          c += texto(tx, yy - 14.6, col.titulo, true, PDF_CORPO_CAB);
+          xx += col.largura;
+        });
+        yy -= PDF_ALT_CAB;
+
+        /* Linhas de candidatos */
+        pag.linhas.forEach(lt => {
+          xx = x0;
+          lt.celulas.forEach((linhasCel, ci) => {
+            const col = PDF_COLS[ci];
+            linhasCel.forEach((t, li) => {
+              if(!t) return;
+              const largT = pdfLarguraTexto(t, false, PDF_CORPO_TAB);
+              const tx = col.alinhamento === 'centro'
+                ? xx + (col.largura - largT) / 2
+                : xx + PDF_PAD_X;
+              c += texto(tx, yy - PDF_PAD_Y - (li + 1) * PDF_ALT_LINHA + 3.2, t, false, PDF_CORPO_TAB);
+            });
+            xx += col.largura;
+          });
+          yy -= lt.altura;
+        });
+
+        /* Grade da tabela */
+        const fundoTabela = yy;
+        let yGrade = topoTabela;
+        c += linha(x0, yGrade, x0 + larguraUtil, yGrade);
+        yGrade -= PDF_ALT_CAB;
+        c += linha(x0, yGrade, x0 + larguraUtil, yGrade);
+        pag.linhas.forEach(lt => {
+          yGrade -= lt.altura;
+          c += linha(x0, yGrade, x0 + larguraUtil, yGrade);
+        });
+        let xGrade = x0;
+        c += linha(xGrade, topoTabela, xGrade, fundoTabela);
+        PDF_COLS.forEach(col => {
+          xGrade += col.largura;
+          c += linha(xGrade, topoTabela, xGrade, fundoTabela);
+        });
+      }
+
+      /* Rodapé com responsável, data e hora logo abaixo da tabela na última página */
+      if(iPag === paginas.length - 1){
+        let yRod = yy - 18;
+        c += '0.27 g\n';
+        rodapeLinhas.forEach(rl => {
+          const largR = pdfLarguraTexto(rl, false, 8.5);
+          c += texto(x0 + larguraUtil - largR, yRod, rl, false, 8.5);
+          yRod -= 11;
+        });
+        c += '0 g\n';
+      }
+
+      /* Paginação discreta quando o documento tiver mais de 1 página */
+      if(paginas.length > 1){
+        const numPag = 'Página ' + (iPag + 1) + ' de ' + paginas.length;
+        c += '0.35 g\n' + texto(x0, PDF_PAG.margemY - 18, numPag, false, 8) + '0 g\n';
+      }
+
+      return c;
+    });
+
+    /* Montagem dos objetos PDF 1.4 */
+    const numLogo = logo ? 5 : 0;
+    const primeiroObjPagina = logo ? 6 : 5;
+    const objetos = [];
+    function setObj(n, corpo){ objetos[n - 1] = corpo; }
+
+    const idsPaginas = paginas.map((_, i) => primeiroObjPagina + i * 2 + 1);
+    setObj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    setObj(2, '<< /Type /Pages /Kids [' + idsPaginas.map(n => n + ' 0 R').join(' ') + '] /Count ' + paginas.length + ' >>');
+    setObj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    setObj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    if(logo){
+      const espaco = logo.dim.componentes === 1 ? '/DeviceGray' : (logo.dim.componentes === 4 ? '/DeviceCMYK' : '/DeviceRGB');
+      setObj(5, '<< /Type /XObject /Subtype /Image /Width ' + logo.dim.largura + ' /Height ' + logo.dim.altura
+        + ' /ColorSpace ' + espaco + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + logo.bin.length
+        + ' >>\nstream\n' + logo.bin + '\nendstream');
+    }
+    conteudos.forEach((c, i) => {
+      const nConteudo = primeiroObjPagina + i * 2;
+      const nPagina = nConteudo + 1;
+      setObj(nConteudo, '<< /Length ' + c.length + ' >>\nstream\n' + c + 'endstream');
+      setObj(nPagina, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PDF_PAG.largura + ' ' + PDF_PAG.altura + ']'
+        + ' /Resources << /Font << /F1 3 0 R /F2 4 0 R >>'
+        + (logo ? ' /XObject << /Im1 ' + numLogo + ' 0 R >>' : '')
+        + ' >> /Contents ' + nConteudo + ' 0 R >>');
+    });
+
+    /* Serialização binária com tabela xref exata */
+    let arquivo = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+    const deslocamentos = [];
+    objetos.forEach((corpo, i) => {
+      deslocamentos[i] = arquivo.length;
+      arquivo += (i + 1) + ' 0 obj\n' + corpo + '\nendobj\n';
+    });
+    const inicioXref = arquivo.length;
+    arquivo += 'xref\n0 ' + (objetos.length + 1) + '\n0000000000 65535 f \n';
+    deslocamentos.forEach(off => {
+      arquivo += ('0000000000' + off).slice(-10) + ' 00000 n \n';
+    });
+    arquivo += 'trailer\n<< /Size ' + (objetos.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + inicioXref + '\n%%EOF\n';
+
+    const bytes = new Uint8Array(arquivo.length);
+    for(let i = 0; i < arquivo.length; i++) bytes[i] = arquivo.charCodeAt(i) & 0xFF;
+    return bytes;
+  }
+
+  function nomeArquivoPdf(st){
+    const s = st || estado;
+    const seiLimpo = String(s.sei || '').replace(/\D/g, '');
+    const etapaSlug = s.etapa === 'Entrevista' ? 'Entrevista' : 'Prova_Escrita';
+    return seiLimpo
+      ? ('Notas_SEI_' + seiLimpo + '_' + etapaSlug + '.pdf')
+      : ('Lancamento_de_Notas_' + etapaSlug + '_TJPR.pdf');
+  }
+
+  function baixarArquivo(nome, bytes, tipo){
+    const blob = new Blob([bytes], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function baixarPdf(){
     const erros = validar();
     if(erros.length){
+      mostrarStatus('');
       mostrarAviso(erros);
       $('lnAviso').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
@@ -991,21 +1420,23 @@
     estado.candidatos = ordenarAlfabeticamente(preenchidos);
     renderTabela();
 
-    const tituloOriginal = document.title;
-    const seiLimpo = estado.sei.replace(/\D/g, '');
-    document.title = seiLimpo ? ('Notas_SEI_' + seiLimpo) : 'Lancamento_de_Notas_TJPR';
-    const restaurar = () => {
-      document.title = tituloOriginal;
-      window.removeEventListener('afterprint', restaurar);
-    };
-    window.addEventListener('afterprint', restaurar);
-    window.print();
+    try{
+      const nomeArquivo = nomeArquivoPdf(estado);
+      const bytes = construirPdf(estado);
+      baixarArquivo(nomeArquivo, bytes, 'application/pdf');
+      mostrarStatus('Arquivo <strong>' + esc(nomeArquivo) + '</strong> gerado e baixado. Junte-o ao processo no SEI!TJPR e encaminhe à Divisão de Estágio (DSERFTA).');
+    } catch(err){
+      console.error('Falha ao gerar o PDF:', err);
+      mostrarStatus('');
+      mostrarAviso(['Não foi possível gerar o arquivo PDF (' + (err && err.message ? err.message : 'erro inesperado') + ').']);
+    }
   }
 
   /* Eventos dos campos básicos */
   $('lnUnidade').addEventListener('input', e => {
     estado.unidade = e.target.value;
     e.target.classList.remove('campo-erro');
+    mostrarStatus('');
     renderPrevia();
   });
 
@@ -1013,12 +1444,22 @@
     e.target.value = mascaraSei(e.target.value);
     estado.sei = e.target.value;
     e.target.classList.remove('campo-erro');
+    mostrarStatus('');
+    renderPrevia();
+  });
+
+  $('lnEtapa').addEventListener('change', e => {
+    estado.etapa = e.target.value;
+    e.target.classList.remove('campo-erro');
+    if(!document.querySelector('.campo-erro')) mostrarAviso([]);
+    mostrarStatus('');
     renderPrevia();
   });
 
   $('lnResponsavel').addEventListener('input', e => {
     estado.responsavel = e.target.value;
     e.target.classList.remove('campo-erro');
+    mostrarStatus('');
     renderPrevia();
   });
 
@@ -1029,6 +1470,7 @@
     if(e.target.classList.contains('in-nome')) estado.candidatos[idx].nome = e.target.value;
     if(e.target.classList.contains('in-nota')) estado.candidatos[idx].nota = e.target.value;
     e.target.classList.remove('campo-erro');
+    mostrarStatus('');
     atualizarContagem();
     renderPrevia();
   });
@@ -1079,6 +1521,7 @@
     } else {
       estado.candidatos.splice(idx, 1);
     }
+    mostrarStatus('');
     renderTabela();
   });
 
@@ -1097,24 +1540,33 @@
   });
 
   $('lnBtnLimpar').addEventListener('click', () => {
-    const temDados = estado.unidade.trim() || estado.sei.trim() || estado.responsavel.trim()
-      || estado.candidatos.some(c => c.nome.trim() || c.nota.trim());
+    const temDados = estado.unidade.trim() || estado.sei.trim() || estado.etapa.trim()
+      || estado.responsavel.trim() || estado.candidatos.some(c => c.nome.trim() || c.nota.trim());
     if(temDados && !confirm('Limpar todos os dados e candidatos preenchidos?')) return;
     estado.unidade = '';
     estado.sei = '';
+    estado.etapa = '';
     estado.responsavel = '';
     estado.candidatos = [{ nome: '', nota: '' }];
     $('lnUnidade').value = '';
     $('lnSei').value = '';
+    $('lnEtapa').value = '';
     $('lnResponsavel').value = '';
     $('lnQtdLinhas').value = '1';
     mostrarAviso([]);
+    mostrarStatus('');
     renderTabela();
   });
 
-  $('lnBtnPdf').addEventListener('click', salvarPdf);
+  $('lnBtnPdf').addEventListener('click', baixarPdf);
 
   renderTabela();
+
+  /* Funções puras expostas para depuração/testes */
+  window.LancaNota = {
+    construirPdf, nomeArquivoPdf, paraNumero, mascaraSei, ordenarAlfabeticamente,
+    pdfLarguraTexto, pdfQuebrarTexto, pdfEscaparTexto
+  };
 })();
 </script>
 </body>

@@ -48,5 +48,9 @@ Formulário para a unidade lançar as notas dos candidatos e salvar um PDF com o
 
 ### Lançamento de Notas (versão 2) — `lancanota_v2.html`
 
-Versão 2 da mesma ferramenta, mantida ao lado de `lancanota.html` para comparação. Preserva integralmente a lógica de validação, digitação rápida, ordenação alfabética e o layout oficial do PDF gerado em A4, mas adapta a interface ao padrão visual da página **Estagiário - TJPR** (`Open Sans` + `Lato`, paleta institucional com cartões com sombra suave, cantos de `1px`, contêiner escopado `#tjpr-lancanota` para uso embutido no site do TJPR) e adiciona faixa de abertura compacta e guia rápido do fluxo até a juntada no SEI!TJPR e encaminhamento à Divisão de Estágio (DSERFTA).
+Versão 2 da ferramenta, mantida ao lado de `lancanota.html` para comparação. Preserva a lógica de validação, digitação rápida e ordenação alfabética, com as seguintes evoluções:
+- **Visual e introdução:** adaptado ao padrão da página **Estagiário - TJPR** (`Open Sans` + `Lato`, paleta institucional, cartões com sombra suave, cantos de `1px`, contêiner escopado `#tjpr-lancanota` para uso embutido no site do TJPR), com faixa de abertura compacta e guia rápido do fluxo até a juntada no SEI!TJPR e encaminhamento à Divisão de Estágio (DSERFTA).
+- **Etapa da avaliação (`lnEtapa`, obrigatório):** campo dropdown para informar se as notas são da **Prova escrita** ou da **Entrevista**; entra no cabeçalho do documento (`LANÇAMENTO DE NOTAS — PROVA ESCRITA` / `ENTREVISTA`) e no nome do arquivo (`Notas_SEI_<números>_Prova_Escrita.pdf` / `Notas_SEI_<números>_Entrevista.pdf`).
+- **PDF 1.4 direto (sem impressão do navegador):** gera e baixa o arquivo `.pdf` diretamente em A4 retrato (mesma técnica de `construirPdf` em `resultado_final_logic.js`), com fontes nativas `Helvetica` / `Helvetica-Bold` (texto selecionável/pesquisável), logotipo oficial em JPEG embutido, paginação automática para listas longas e sem cabeçalhos nem rodapés do navegador.
+
 
