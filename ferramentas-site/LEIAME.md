@@ -43,5 +43,10 @@ Formulário para a unidade lançar as notas dos candidatos e salvar um PDF com o
 - Enter no nome pula para a nota; Enter na nota da última linha cria uma linha nova.
 
 **Armadilhas**
-- O logotipo (`LOGO_TJPR`) é uma cópia em base64 do `tjpr_logo.js` do portal. Se o logo oficial mudar, atualize as duas cópias.
+- O logotipo (`LOGO_TJPR`) é uma cópia em base64 do `tjpr_logo.js` do portal. Se o logo oficial mudar, atualize as cópias (`tjpr_logo.js`, `lancanota.html` e `lancanota_v2.html`).
 - O `esc` local escapa aspas, então serve também para valor de atributo.
+
+### Lançamento de Notas (versão 2) — `lancanota_v2.html`
+
+Versão 2 da mesma ferramenta, mantida ao lado de `lancanota.html` para comparação. Preserva integralmente a lógica de validação, digitação rápida, ordenação alfabética e o layout oficial do PDF gerado em A4, mas adapta a interface ao padrão visual da página **Estagiário - TJPR** (`Open Sans` + `Lato`, paleta institucional com cartões com sombra suave, cantos de `1px`, contêiner escopado `#tjpr-lancanota` para uso embutido no site do TJPR) e adiciona faixa de abertura compacta e guia rápido do fluxo até a juntada no SEI!TJPR e encaminhamento à Divisão de Estágio (DSERFTA).
+
