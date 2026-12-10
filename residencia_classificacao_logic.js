@@ -5,6 +5,7 @@
      A) utilidades de texto/número
      B) leitura de PDF e agrupamento por linha (coordenadas) — igual ao Hércules
      C) leitor da Lista de dados dos inscritos — igual ao Hércules
+     C.1) leitura e cruzamento das tabelas de notas
      D) modalidade da inscrição -> reserva de vaga
      E) estado da ferramenta
      F) passo 1 — trazer a lista e montar a conferência
@@ -273,7 +274,118 @@ function reconhecerLista(linhas){
     if(/[A-Za-zÀ-ÿ]/.test(l.txt)) ignoradas.push(l.txt);
   });
 
-  return { registros, ignoradas };
+  // nada reconhecido: pode ser a planilha exportada do Excel, sem nascimento
+  if(!registros.length){
+    const p = reconhecerPlanilha(linhas);
+    if(p.registros.length) return { registros:p.registros, ignoradas:p.ignoradas, ajustes:p.ajustes, formato:'planilha' };
+  }
+  return { registros, ignoradas, formato:'lista' };
+}
+
+/* Planilha de inscritos exportada do Excel (em uso desde 11/2026):
+   Nº | Modalidade (inscrição) | CPF | Nome Completo | Descricao Necessidade |
+   Celular | E-mail. Não tem a data de nascimento, que é o marco do leitor
+   acima — por isso a leitura aqui é por COLUNA. As células vêm centralizadas
+   e a descrição da necessidade quebra em várias linhas, acima e abaixo do
+   registro: o cabeçalho dá o centro de cada coluna, e cada trecho contínuo de
+   texto da linha vai para a coluna de centro mais próximo. Só entra em ação
+   quando o leitor da Lista de dados não reconhece nada (ver reconhecerLista). */
+const COLUNAS_PLANILHA = [
+  ['num', /^N[º°O]$/], ['modalidade', /^MODALIDADE$/], ['cpf', /^CPF$/], ['nome', /^NOME$/],
+  ['necessidade', /^DESCRICAO$/], ['celular', /^CELULAR$/], ['email', /^E-?MAIL$/]
+];
+const RE_CPF_CELULA = /^(\d{9,11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/;
+
+// Linha de cabeçalho da planilha -> [{k, centro}] | null. Cada coluna vai da
+// palavra-chave até a palavra-chave seguinte ("Nome Completo", "Descricao
+// Necessidade"). Cabeçalho com data de nascimento não é deste formato.
+function colunasDaPlanilha(linha){
+  const toks = linha.itens.map(i=>({ i, t:semAcento(i.str).toUpperCase() }));
+  if(toks.some(o=>/NASCIMENTO/.test(o.t))) return null;
+  const marcos = [];
+  toks.forEach((o,pos)=>{
+    const col = COLUNAS_PLANILHA.find(c=>c[1].test(o.t));
+    if(col && !marcos.some(m=>m.k===col[0])) marcos.push({ k:col[0], pos });
+  });
+  const tem = k => marcos.some(m=>m.k===k);
+  if(!tem('cpf') || !tem('nome') || !(tem('celular') || tem('email'))) return null;
+  return marcos.map((m,j)=>{
+    const fim = j+1<marcos.length ? marcos[j+1].pos : toks.length;
+    const itens = toks.slice(m.pos, fim).map(o=>o.i);
+    const ini = Math.min.apply(null, itens.map(i=>i.x));
+    const ult = Math.max.apply(null, itens.map(i=>i.x+i.w));
+    return { k:m.k, centro:(ini+ult)/2 };
+  });
+}
+
+// Trechos contínuos de texto da linha (vão maior que 8pt separa células) já
+// atribuídos à coluna de centro mais próximo: {coluna: texto}.
+function celulasDaLinha(linha, colunas){
+  const cel = {};
+  let trecho = null;
+  const fechar = ()=>{
+    if(!trecho) return;
+    const meio = (trecho.ini + trecho.fim)/2;
+    let melhor = colunas[0];
+    colunas.forEach(c=>{ if(Math.abs(c.centro-meio) < Math.abs(melhor.centro-meio)) melhor = c; });
+    cel[melhor.k] = limpar((cel[melhor.k] ? cel[melhor.k]+' ' : '') + trecho.txt.join(' '));
+  };
+  linha.itens.forEach(it=>{
+    if(trecho && it.x - trecho.fim <= 8){ trecho.txt.push(it.str); trecho.fim = Math.max(trecho.fim, it.x+it.w); return; }
+    fechar();
+    trecho = { ini:it.x, fim:it.x+it.w, txt:[it.str] };
+  });
+  fechar();
+  return cel;
+}
+
+function reconhecerPlanilha(linhas){
+  const registros = [];
+  const ignoradas = [];
+  const ajustes = [];       // nomes com vírgula/ponto e vírgula solto no fim
+  const pedacosNome = [];   // {txt, pag, y} — nome quebrado em mais de uma linha
+  let colunas = null;
+  const vinculo = [];       // {reg, pag, y, acima:[], abaixo:[]}
+  linhas.forEach(l=>{
+    const cab = colunasDaPlanilha(l);
+    if(cab){ colunas = cab; return; }
+    if(!colunas){ if(/[A-Za-zÀ-ÿ]/.test(l.txt)) ignoradas.push(l.txt); return; }
+    const cel = celulasDaLinha(l, colunas);
+    if(RE_CPF_CELULA.test(cel.cpf||'')){
+      const reg = {
+        num: /^\d{1,4}$/.test(cel.num||'') ? cel.num : '',
+        modalidade: cel.modalidade||'',
+        cpf: soDigitos(cel.cpf),
+        nome: (cel.nome||'').replace(/\s*[,;]$/,''),
+        nascimento: '',
+        celular: extrairTelefone(cel.celular||''),
+        email: (cel.email||'').indexOf('@')>=0 ? cel.email : ''
+      };
+      if(reg.nome!==(cel.nome||'')) ajustes.push(cel.nome);
+      registros.push(reg);
+      vinculo.push({ reg, pag:l.pag, y:l.y, acima:[], abaixo:[] });
+      return;
+    }
+    const chaves = Object.keys(cel);
+    if(chaves.length===1 && chaves[0]==='necessidade') return;   // coluna não usada
+    if(chaves.length===1 && chaves[0]==='nome'){ pedacosNome.push({ txt:cel.nome, pag:l.pag, y:l.y }); return; }
+    if(/[A-Za-zÀ-ÿ]/.test(l.txt)) ignoradas.push(l.txt);
+  });
+  // nome quebrado: cada pedaço vai para o registro mais próximo na mesma
+  // página (até 12pt), antes ou depois do nome conforme fique acima ou abaixo
+  pedacosNome.forEach(p=>{
+    let alvo = null;
+    vinculo.forEach(v=>{
+      if(v.pag!==p.pag || Math.abs(v.y-p.y) > 12) return;
+      if(!alvo || Math.abs(v.y-p.y) < Math.abs(alvo.y-p.y)) alvo = v;
+    });
+    if(!alvo){ ignoradas.push(p.txt); return; }
+    (p.y > alvo.y ? alvo.acima : alvo.abaixo).push(p.txt);
+  });
+  vinculo.forEach(v=>{
+    if(v.acima.length || v.abaixo.length) v.reg.nome = limpar(v.acima.concat([v.reg.nome], v.abaixo).join(' '));
+  });
+  return { registros, ignoradas, ajustes };
 }
 
 function listaParaTexto(registros){
@@ -291,10 +403,11 @@ function lerQuadroLista(texto){
     if(/^N[ºo°]?\s+Modalidade/i.test(linha)) return;
     const porTab = linha.split('\t').map(s=>s.trim());
     if(porTab.length>=5){
-      // campo 5 (índice 4) é a Data de Nascimento quando parece uma data;
-      // senão, é um quadro no formato antigo (sem essa coluna) — aceito pra
-      // não quebrar rascunho ou texto colado de antes desta mudança.
-      if(RE_DATA.test(porTab[4]||'')){
+      // campo 5 (índice 4) é a Data de Nascimento quando parece uma data, ou
+      // quando a linha tem as 7 colunas (a planilha do Excel deixa o campo
+      // vazio); senão, é um quadro no formato antigo (sem essa coluna) —
+      // aceito pra não quebrar rascunho ou texto colado de antes desta mudança.
+      if(porTab.length>=7 || RE_DATA.test(porTab[4]||'')){
         registros.push({
           num: porTab[0], modalidade: porTab[1], cpf: soDigitos(porTab[2]),
           nome: limpar(porTab[3]), nascimento: porTab[4],
@@ -314,6 +427,113 @@ function lerQuadroLista(texto){
     naoReconhecidas.push(linha);
   });
   return { registros, naoReconhecidas };
+}
+
+/* ============ C.1) tabelas de notas do edital complementar ============ */
+
+function lerNotasEdital(linhas){
+  const registros = [], avisos = [];
+  let campoDoTitulo = '', colunas = null, temOrdem = false, inicioHorario = null;
+  linhas.forEach(l=>{
+    const texto = l.txt;
+    const cab = semAcento(texto).toUpperCase();
+    if(/^(?:EDITAL DE )?CONVOCACAO (?:PARA (?:A )?)?ENTREVISTAS?\b/.test(cab)){
+      campoDoTitulo = 'notaProva';
+      colunas = null;
+      return;
+    }
+    if(/^(?:EDITAL DE )?(?:RESULTADO(?: FINAL)?|NOTAS?|AVALIACAO) (?:DAS? |DE )?ENTREVISTAS?\b/.test(cab)){
+      campoDoTitulo = 'notaEntrevista';
+      colunas = null;
+      return;
+    }
+    if(/^EDITAL DE\b/.test(cab)){ campoDoTitulo = ''; colunas = null; return; }
+    if(/^(ORDEM |N[º°] )?(?:NOME|CANDIDATO)\b/.test(cab) && /\b(?:ORDEM|NOTA|HORARIO)\b/.test(cab)){
+      const partes = cab.match(/^(?:(ORDEM|N[º°]) )?(?:NOME(?: COMPLETO| DO CANDIDATO)?|CANDIDATO) (NOTA\b.*?)( HORARIO)?$/);
+      colunas = null;
+      if(partes){
+        temOrdem = !!partes[1];
+        inicioHorario = partes[3] ? l.itens[l.itens.length-1].x : null;
+        const campos = partes[2].split(/ (?=NOTA\b)/).map(rotulo=>{
+          if(rotulo==='NOTA') return campoDoTitulo;
+          if(/^NOTA (?:DA )?ENTREVISTA$/.test(rotulo)) return 'notaEntrevista';
+          if(/^NOTA (?:DA )?PROVA$/.test(rotulo)) return 'notaProva';
+          return '';
+        });
+        if(campos.every(Boolean) && new Set(campos).size===campos.length) colunas = campos;
+      }
+      if(!colunas) avisos.push('Não foi possível identificar as colunas de notas — '+texto);
+      return;
+    }
+    if(!colunas) return;
+    // Data, instruções e assinatura ficam fora das tabelas.
+    if(/^(?:DATA|LOCAL|OUTRAS INFORMACOES|CURITIBA|EDITAL|ASSINADO|DOCUMENTO ASSINADO)\b/.test(cab)
+      || GRUPOS_CF.some(g=>semAcento(g.rot).toUpperCase()===cab)){
+      colunas = null;
+      return;
+    }
+    let dados = texto;
+    if(inicioHorario!=null){
+      dados = dados.replace(/\s+\d{1,2}\s*(?:h|:)\s*\d{2}(?:\s*min)?$/i,'');
+      if(dados===texto && l.itens[l.itens.length-1].x>=inicioHorario-2){
+        avisos.push('Horário não reconhecido. Confira a nota da linha — '+texto);
+        return;
+      }
+    }
+    const partes = dados.split(/\s+/);
+    const ordemValida = !temOrdem || /^\d+[º°ª]?$/.test(partes.shift());
+    const valores = partes.splice(Math.max(0, partes.length-colunas.length));
+    const nome = partes.join(' ');
+    // O PDF já contém notas na escala 0–10. O atalho de digitação manual
+    // ("85" por "8,50") não se aplica a um documento publicado.
+    if(!ordemValida || !/^[\p{L}\p{M} .'’\-]+$/u.test(nome) || !chaveNome(nome)
+      || valores.length!==colunas.length || !valores.every(v=>/^\d{1,2}(?:[.,]\d{1,2})?$/.test(v) && Number(v.replace(',','.'))<=10)){
+      avisos.push('Linha sem nome e nota válidos — '+texto);
+      return;
+    }
+    const notas = {};
+    colunas.forEach((campo,i)=>{ notas[campo] = Number(valores[i].replace(',','.')); });
+    registros.push({nome, notas, texto});
+  });
+  return {registros, avisos};
+}
+
+// A lista de inscritos fornece as cotas. Repetir alguém em outra tabela
+// do edital só confirma a mesma nota, sem criar outro candidato.
+function cruzarNotasEdital(inscritos, leitura){
+  const cadastros = new Map(), notas = new Map();
+  const avisos = leitura.avisos.slice();
+  inscritos.forEach(it=>{
+    const chave = chaveNome(it.nome);
+    if(!cadastros.has(chave)) cadastros.set(chave, []);
+    cadastros.get(chave).push(it);
+  });
+  leitura.registros.forEach(reg=>{
+    const chave = chaveNome(reg.nome);
+    if(!notas.has(chave)) notas.set(chave, []);
+    notas.get(chave).push(reg);
+  });
+  const correspondencias = new Map();
+  notas.forEach((linhas,chave)=>{
+    const alvos = cadastros.get(chave) || [];
+    const origem = linhas.map(l=>l.texto).join(' / ');
+    if(!alvos.length) avisos.push('Nome não encontrado na lista de inscritos — '+origem);
+    else if(alvos.length>1) avisos.push('Nome corresponde a mais de um inscrito — '+origem);
+    else {
+      const resultado = {};
+      const conflito = linhas.some(l=>Object.keys(l.notas).some(campo=>{
+        if(resultado[campo]!=null && resultado[campo]!==l.notas[campo]) return true;
+        resultado[campo] = l.notas[campo];
+        return false;
+      }));
+      if(conflito) avisos.push('Notas diferentes para o mesmo nome e etapa — '+origem);
+      else {
+        correspondencias.set(alvos[0].id, resultado);
+        if(linhas.length>1) avisos.push('Nome presente em mais de uma linha, contado uma vez — '+origem);
+      }
+    }
+  });
+  return {correspondencias, avisos};
 }
 
 /* ============ D) modalidade da inscrição -> reserva de vaga ============
@@ -357,7 +577,7 @@ const GRUPOS_CF = [
 ];
 
 const estado = {
-  inscritos: [],      // {id, nome, modalidade, ppp, pcd, ind, marcado}
+  inscritos: [],      // cadastro e seleção; notaProva e notaEntrevista quando importadas
   cands: [],           // {id, nome, notaProva, notaEntrevista, notaFinal, ac, ppp, pcd, ind} — cadastro único
   editando: false,
   trabalho: [],
@@ -381,6 +601,9 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
 
   const cfArquivo=$('cfArquivo'), cfBtnArquivo=$('cfBtnArquivo'), cfNomeArquivo=$('cfNomeArquivo'),
         cfStatus=$('cfStatus'), cfTexto=$('cfTexto'), cfBtnLimpar=$('cfBtnLimpar'), cfBtnProcessar=$('cfBtnProcessar');
+  const cfArquivoNotas=$('cfArquivoNotas'), cfBtnRemoverNotas=$('cfBtnRemoverNotas'),
+        cfStatusNotas=$('cfStatusNotas'), cfResumoNotas=$('cfResumoNotas');
+  let leituraNotas = null, lendoLista = false;
   const cfPasso2=$('cfPasso2'), cfChecklist=$('cfChecklist'), cfResumoSelecao=$('cfResumoSelecao'),
         cfBuscaNome=$('cfBuscaNome'),
         cfBtnMarcarTodos=$('cfBtnMarcarTodos'), cfBtnDesmarcarTodos=$('cfBtnDesmarcarTodos'),
@@ -406,22 +629,66 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
 
   /* ---------------- passo 1 — trazer a lista ---------------- */
 
-  function conferirPasso1(){ cfBtnProcessar.disabled = !cfTexto.value.trim(); }
+  function conferirPasso1(){
+    cfBtnProcessar.disabled = lendoLista || !cfTexto.value.trim() || (!!cfArquivoNotas.files.length && !leituraNotas);
+  }
+
+  function removerPdfNotas(){
+    cfArquivoNotas.value = '';
+    leituraNotas = null;
+    $('cfNomeArquivoNotas').textContent = 'nenhum arquivo escolhido';
+    cfBtnRemoverNotas.hidden = true;
+    cfStatusNotas.style.display = 'none';
+    conferirPasso1();
+  }
+
+  $('cfBtnArquivoNotas').addEventListener('click', ()=> cfArquivoNotas.click());
+  cfBtnRemoverNotas.addEventListener('click', removerPdfNotas);
+  cfArquivoNotas.addEventListener('change', async ()=>{
+    const arquivo = cfArquivoNotas.files[0];
+    if(!arquivo){ removerPdfNotas(); return; }
+    leituraNotas = null;
+    conferirPasso1();
+    $('cfNomeArquivoNotas').textContent = arquivo.name;
+    cfBtnRemoverNotas.hidden = false;
+    status(cfStatusNotas, 'Lendo o PDF das notas…', '');
+    try{
+      const paginas = await pdfParaPaginas(arquivo);
+      if(cfArquivoNotas.files[0]!==arquivo) return;
+      const leitura = lerNotasEdital(linhasDasPaginas(paginas, 3));
+      if(leitura.registros.length){
+        leituraNotas = leitura;
+        status(cfStatusNotas, leitura.registros.length+' linha(s) com nota. Clique em “Processar lista” para conferir a correspondência com os inscritos.', 'ok');
+      } else {
+        const motivo = paginas.some(p=>p.itens.length) ? 'Nenhuma linha com nome e nota foi reconhecida.' : 'O PDF não contém texto para extrair.';
+        status(cfStatusNotas, motivo+' Escolha outro arquivo ou remova o PDF para continuar manualmente.'
+          + lista(leitura.avisos, a=>'<li>'+esc(a)+'</li>', leitura.avisos.length), 'warn');
+      }
+    }catch(e){
+      if(cfArquivoNotas.files[0]!==arquivo) return;
+      status(cfStatusNotas, 'Não foi possível ler o PDF ('+esc(e.message||e)+'). Escolha outro arquivo ou remova o PDF para continuar manualmente.', 'warn');
+    }
+    conferirPasso1();
+  });
 
   cfBtnArquivo.addEventListener('click', ()=> cfArquivo.click());
   cfTexto.addEventListener('input', conferirPasso1);
   cfBtnLimpar.addEventListener('click', ()=>{
     cfTexto.value=''; cfStatus.style.display='none'; cfArquivo.value=''; cfNomeArquivo.textContent='nenhum arquivo escolhido';
+    lendoLista = false;
     conferirPasso1();
   });
 
   cfArquivo.addEventListener('change', async ()=>{
     const f = cfArquivo.files && cfArquivo.files[0];
     cfNomeArquivo.textContent = f ? f.name : 'nenhum arquivo escolhido';
+    lendoLista = !!f;
+    conferirPasso1();
     if(!f) return;
     status(cfStatus, 'Lendo o PDF da lista de dados…', '');
     try{
       const paginas = await pdfParaPaginas(f);
+      if(cfArquivo.files[0]!==f) return;
       const totalItens = paginas.reduce((s,p)=>s+p.itens.length,0);
       if(totalItens < 10){
         status(cfStatus, '<strong>Este PDF não tem texto para extrair.</strong> Cole a lista no quadro abaixo.', 'warn');
@@ -434,10 +701,23 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
       }
       cfTexto.value = listaParaTexto(r.registros);
       let msg = '<strong>'+r.registros.length+' inscrito(s)</strong> reconhecido(s). Confira o quadro abaixo antes de processar.';
-      status(cfStatus, msg, 'ok');
-      conferirPasso1();
+      if(r.formato==='planilha'){
+        msg += '<br>Formato: planilha de inscritos exportada do Excel, <strong>sem data de nascimento</strong>. A coluna “Descricao Necessidade” não é usada por esta ferramenta.';
+        if(r.ajustes.length){
+          msg += '<br><strong style="color:var(--stamp-red)">'+r.ajustes.length+' nome(s) com vírgula ou ponto e vírgula solto no fim</strong> — o sinal foi retirado; confira:';
+          msg += lista(r.ajustes, n=>'<li>'+esc(n)+'</li>', 8);
+        }
+        if(r.ignoradas.length){
+          msg += '<br><strong style="color:var(--stamp-red)">'+r.ignoradas.length+' linha(s) do PDF fora das colunas da planilha</strong> — não entraram no quadro:';
+          msg += lista(r.ignoradas, n=>'<li>'+esc(n)+'</li>', 8);
+        }
+      }
+      status(cfStatus, msg, (r.formato==='planilha' && (r.ignoradas.length || r.ajustes.length)) ? 'warn' : 'ok');
     }catch(e){
+      if(cfArquivo.files[0]!==f) return;
       status(cfStatus, 'Não foi possível ler o PDF ('+esc(e.message||e)+'). Cole a lista no quadro abaixo.', 'warn');
+    }finally{
+      if(cfArquivo.files[0]===f){ lendoLista = false; conferirPasso1(); }
     }
   });
 
@@ -459,6 +739,27 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
                ppp:conv.flags.ppp, pcd:conv.flags.pcd, ind:conv.flags.ind, marcado:false };
     });
 
+    cfResumoNotas.style.display = 'none';
+    if(leituraNotas){
+      const cruzamento = cruzarNotasEdital(estado.inscritos, leituraNotas);
+      let provas = 0, entrevistas = 0;
+      estado.inscritos.forEach(it=>{
+        const notas = cruzamento.correspondencias.get(it.id);
+        if(!notas) return;
+        Object.assign(it, notas);
+        it.marcado = true;
+        if(it.notaProva!=null) provas++;
+        if(it.notaEntrevista!=null) entrevistas++;
+      });
+      let resumo = '<strong>'+cruzamento.correspondencias.size+' candidato(s) marcado(s) pelo PDF.</strong> '
+        +provas+' nota(s) de prova e '+entrevistas+' nota(s) de entrevista importadas. Confira a seleção abaixo.';
+      if(cruzamento.avisos.length){
+        resumo += '<details><summary>Conferir avisos ('+cruzamento.avisos.length+')</summary>'
+          +lista(cruzamento.avisos, a=>'<li>'+esc(a)+'</li>', cruzamento.avisos.length)+'</details>';
+      }
+      status(cfResumoNotas, resumo, cruzamento.avisos.length ? 'warn' : 'ok');
+    }
+
     let msg = '<strong>'+estado.inscritos.length+' inscrito(s)</strong> prontos para seleção no Passo 2.';
     if(li.naoReconhecidas.length){
       msg += '<br><strong style="color:var(--stamp-red)">'+li.naoReconhecidas.length+' linha(s) não reconhecida(s)</strong> e ignorada(s):';
@@ -476,7 +777,11 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
       msg += '<br>Atenção: '+duplicados.length+' nome(s) repetido(s) na lista — confira se não é a mesma pessoa duas vezes.';
     }
     const semNasc = estado.inscritos.filter(i=>!i.nascimento).map(i=>i.nome);
-    if(semNasc.length){
+    // lista sem nenhuma data (a planilha do Excel não tem a coluna): um aviso
+    // só, em vez de repetir todos os nomes
+    if(semNasc.length && semNasc.length===estado.inscritos.length){
+      msg += '<br><strong style="color:var(--stamp-red)">A lista não traz data de nascimento</strong> — o desempate por idade não é automático no Passo 3. Empates na nota continuam sinalizados lá para ajuste manual.';
+    } else if(semNasc.length){
       msg += '<br><strong style="color:var(--stamp-red)">'+semNasc.length+' inscrito(s) sem data de nascimento reconhecida</strong> — sem idade pra desempate no Passo 3:';
       msg += lista(semNasc, n=>'<li>'+esc(n)+'</li>');
     }
@@ -505,15 +810,20 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
       return;
     }
     const visiveis = inscritosFiltrados();
+    const temProva = estado.inscritos.some(it=>it.notaProva!=null);
+    const temEntrevista = estado.inscritos.some(it=>it.notaEntrevista!=null);
     let h = '<div class="table-scroll"><table><thead><tr>'
       + '<th style="width:34px;"></th><th>Nome</th><th style="width:180px;">Reserva de vaga</th>'
+      + (temProva ? '<th>Nota da prova</th>' : '') + (temEntrevista ? '<th>Nota da entrevista</th>' : '')
       + '</tr></thead><tbody>';
     if(!visiveis.length){
-      h += '<tr><td colspan="3" class="empty-hint">Nenhum nome bate com o filtro.</td></tr>';
+      h += '<tr><td colspan="'+(3+Number(temProva)+Number(temEntrevista))+'" class="empty-hint">Nenhum nome bate com o filtro.</td></tr>';
     }
     visiveis.forEach(it=>{
       h += '<tr><td style="text-align:center;"><input type="checkbox" class="cfChkInsc" data-id="'+it.id+'"'+(it.marcado?' checked':'')+'></td>'
-        + '<td>'+esc(it.nome)+'</td><td>'+esc(reservaTexto(it))+'</td></tr>';
+        + '<td>'+esc(it.nome)+'</td><td>'+esc(reservaTexto(it))+'</td>'
+        + (temProva ? '<td>'+esc(fmtNota(it.notaProva))+'</td>' : '')
+        + (temEntrevista ? '<td>'+esc(fmtNota(it.notaEntrevista))+'</td>' : '')+'</tr>';
     });
     h += '</tbody></table></div>';
     cfChecklist.innerHTML = h;
@@ -549,12 +859,14 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
     // igual do jeito que aparece na tela de conferência e edição também
     estado.cands = marcados.map(it=>({
       id: estado.seq++, nome: it.nome.toUpperCase(), nascimento: it.nascimento||'',
-      notaProva:null, notaEntrevista:null, notaFinal:null,
+      notaProva:it.notaProva!=null ? it.notaProva : null, notaEntrevista:it.notaEntrevista!=null ? it.notaEntrevista : null,
+      notaFinal:calcularMedia(it),
       ac:true, ppp:it.ppp, pcd:it.pcd, ind:it.ind
     }));
     estado.editando = false;
     estado.trabalho = [];
     renderTabelas();
+    cfSaidaBox.style.display = 'none';
     cfPasso3.style.display = '';
     cfPasso4.style.display = '';
     rolarAte(cfPasso3);
@@ -1234,6 +1546,8 @@ if(typeof document !== 'undefined' && document.getElementById('cfBtnProcessar'))
         if(!confirm('Este rascunho não foi salvo por esta ferramenta. Tentar abrir assim mesmo?')) return;
       }
       estado.inscritos = Array.isArray(d.inscritos) ? d.inscritos : [];
+      removerPdfNotas();
+      cfResumoNotas.style.display = 'none';
       estado.cands = Array.isArray(d.cands) ? d.cands : [];
       estado.doc = Object.assign(estado.doc, d.doc||{});
       // seq precisa ficar acima de qualquer id já usado, senão um novo
@@ -1275,7 +1589,7 @@ if(typeof module !== 'undefined' && module.exports){
   module.exports = {
     paraNumero, fmtNota, chaveNome, semAcento, limpar, soDigitos,
     agruparLinhas, linhasDasPaginas, extrairTelefone, registroDaLinhaLista,
-    reconhecerLista, listaParaTexto, lerQuadroLista,
+    reconhecerLista, listaParaTexto, lerQuadroLista, lerNotasEdital, cruzarNotasEdital,
     reservaDaModalidade, reservaTexto, GRUPOS_CF, candidatosDoGrupo,
     calcularMedia, notaFinalDivergente,
     parseDataNascimento, calcularIdade, calcularIdadeDetalhada, fmtIdadeDetalhada,

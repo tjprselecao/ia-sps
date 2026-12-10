@@ -36,9 +36,10 @@
     </div>
     <p class="step-desc">Esta ferramenta monta as tabelas de <strong>Classificação Final</strong> da Residência, separadas por cota de reserva, e gera o texto pronto para colar no Athos.</p>
     <ul class="step-list">
-      <li><strong>Passo 1</strong> — Lista de dados dos inscritos (mesmo formato do Hércules): traz nome e modalidade da inscrição.</li>
-      <li><strong>Passo 2</strong> — conferência com checkbox: marque quem participa da classificação final.</li>
-      <li><strong>Passo 3</strong> — tabelas de rascunho, uma por cota, com Nota da Prova, Nota da Entrevista e Nota Final digitadas à mão; reordene por arrastar e soltar ou pela Nota Final.</li>
+      <li><strong>Passo 1</strong> — Lista de dados dos inscritos (mesmo formato do Hércules): traz nome e modalidade da inscrição. Também aceita a planilha de inscritos exportada do Excel em PDF, que não tem data de nascimento — nesse caso, o desempate por idade fica para ajuste manual.</li>
+      <li><strong>Passo 1.1 (opcional)</strong> — importe o PDF da convocação ou do resultado das entrevistas para aproveitar as notas e pré-selecionar candidatos.</li>
+      <li><strong>Passo 2</strong> — confira as notas importadas e marque ou desmarque quem participa da classificação final.</li>
+      <li><strong>Passo 3</strong> — tabelas de rascunho, uma por cota, com notas editáveis. Ao preencher prova e entrevista, a ferramenta calcula a média.</li>
       <li><strong>Passo 4</strong> — dados do edital (número, SEI, assinatura) e geração dos blocos para o Athos.</li>
     </ul>
     <p class="step-desc">Um candidato cotista concorre em <strong>mais de uma tabela</strong>: sempre na Ampla Concorrência, mais a(s) cota(s) da modalidade da inscrição. É a mesma pessoa em todas — corrigir o nome ou uma nota em qualquer tabela atualiza automaticamente as demais em que ela aparece.</p>
@@ -71,6 +72,21 @@
         <button type="button" class="link-btn" id="cfBtnLimpar">Limpar quadro</button>
       </div>
     </div>
+  </div>
+
+  <div class="step">
+    <div class="step-head">
+      <span class="step-num">1.1</span>
+      <p class="step-title">Importar notas por PDF (opcional)</p>
+    </div>
+    <p class="step-desc">No edital de convocação, a coluna <strong>NOTA</strong> informa a nota da prova. Para preencher a <strong>nota da entrevista</strong>, escolha o PDF que identifica o resultado das entrevistas no título ou na coluna de nota. Ao processar a lista, confira os nomes marcados e as notas no Passo 2.</p>
+    <div class="upload-panel">
+      <input type="file" id="cfArquivoNotas" accept=".pdf,application/pdf">
+      <button type="button" class="file-btn" id="cfBtnArquivoNotas">Escolher PDF das notas</button>
+      <span class="file-name" id="cfNomeArquivoNotas">nenhum arquivo escolhido</span>
+      <button type="button" class="link-btn" id="cfBtnRemoverNotas" hidden>Remover PDF</button>
+    </div>
+    <div id="cfStatusNotas" class="notice-banner" role="status" style="display:none;"></div>
     <div style="margin-top:16px;"><button class="run-btn" id="cfBtnProcessar" disabled>Processar lista</button></div>
   </div>
 
@@ -82,6 +98,7 @@
     </div>
     <p class="step-desc">Marque quem participa da classificação final. A <strong>Reserva de vaga</strong> vem da modalidade da inscrição — confira antes de gerar as tabelas.</p>
 
+    <div id="cfResumoNotas" class="notice-banner" role="status" style="display:none;"></div>
     <div class="upload-panel">
       <input type="text" id="cfBuscaNome" autocomplete="off" placeholder="Filtrar pelo nome…" style="width:220px;padding:8px 10px;border:1px solid var(--line);font-size:13px;">
       <button type="button" class="link-btn" id="cfBtnMarcarTodos">Marcar todos</button>
@@ -106,7 +123,7 @@
       <span class="step-num">3</span>
       <p class="step-title">Tabelas de classificação (rascunho)</p>
     </div>
-    <p class="step-desc">Uma tabela por cota — só aparecem as que têm candidato marcado. Clique em <strong>Editar tabelas</strong> para digitar as notas, arrastar para reordenar e adicionar ou excluir linhas.</p>
+    <p class="step-desc">Uma tabela por cota — só aparecem as que têm candidato marcado. Clique em <strong>Editar tabelas</strong> para conferir ou alterar as notas, arrastar para reordenar e adicionar ou excluir linhas.</p>
 
     <div class="step-content">
       <button type="button" class="link-btn" id="cfBtnEditarTabelas">Editar tabelas</button>

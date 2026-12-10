@@ -26,7 +26,7 @@ Duas ferramentas guardam dados **compartilhados por toda a equipe** num projeto 
 
   Não toca em `fluxo_estado` nem em `vagas_estado`.
 - **Script antigo:** `Recursos/resultado_final_unidades.sql` está **descontinuado** (aviso no topo). Rodá-lo reabriria a tabela para gravação pública.
-- **Regra:** dados de candidatos não voltam para a nuvem sem uma decisão explícita do usuário e da área responsável pela LGPD. Ver `.claude/rules/nuvem-supabase.md`.
+- **Regra:** dados de candidatos não voltam para a nuvem sem uma decisão explícita do usuário e da área responsável pela LGPD.
 
 ## Padrão de acesso (sem SDK)
 

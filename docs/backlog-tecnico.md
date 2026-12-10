@@ -114,7 +114,7 @@ Ao corrigir:
 
 ### BT-19 · Página órfã `residencia_ensalamento.html`
 - **Problema:** é um espaço reservado, fora do registro e sem `_logic.js`.
-- **Sugestão:** decidir com o usuário se a ferramenta será construída (`/nova-ferramenta`) ou se a página sai.
+- **Sugestão:** decidir com o usuário se a ferramenta será construída (roteiro em [`paginas-html.md`](paginas-html.md) § 4) ou se a página sai.
 
 ### BT-20 · Fontes da identidade não embutidas
 - **Arquivo:** `core.css`
@@ -135,7 +135,7 @@ Ao corrigir:
   - `ponto_26.html`: o `xlsx.min.js` está entre o `pdf.min.js` e o worker;
   - `fluxo.html`, `vagas_consulta.html` e `resultado_final.html`: carregam `ferramentas.js` **antes** da lógica.
 - **Observação:** funciona, porque o `layout.js` só age no `DOMContentLoaded`.
-- **Sugestão:** padronizar conforme [`.claude/rules/paginas-html.md`](../.claude/rules/paginas-html.md).
+- **Sugestão:** padronizar conforme [`paginas-html.md`](paginas-html.md) § 2.
 
 ### BT-23 · Fim de linha misto
 - **Arquivos:** `changelog.js`, `ponto26_logic.js` (CRLF); o resto usa LF

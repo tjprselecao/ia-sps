@@ -12,7 +12,7 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 | `ponto_20.html` | sps · Ponto 20 | `p20` | Classificação Final (.xlsx ou manual) + Inscritos (.xlsx) | tabela para copiar, CSV, textos | nenhuma |
 | `ponto_26.html` | sps · Ponto 26 | (sem prefixo) | PDF do Edital de Classificação Final + Inscritos (.xlsx) | CSV de importação no Hércules | nenhuma |
 | `residencia_convocacao.html` | residência | `cv` | PDF da Lista de dados + relatório de aprovados (.xlsx, opcional) | 6 blocos Athos, PDF | rascunho .json |
-| `residencia_classificacao.html` | residência | `cf` | PDF da Lista de dados | 6 blocos Athos, PDF | rascunho .json |
+| `residencia_classificacao.html` | residência | `cf` | PDF da Lista de dados + PDF de notas (opcional) | 6 blocos Athos, PDF | rascunho .json |
 | `residencia_hercules.html` | residência | `ed`/`li`/`rh` | PDF do Edital de Classificação Final + PDF da Lista de dados | CSV de importação no Hércules | nenhuma |
 | `fluxo.html` | fluxo | `fx`/`fluxo-` | — (é o próprio documento) | PDF, cópia .json | **Supabase** + localStorage |
 | `vagas_consulta.html` | gestão | `vg` | planilha de controle de vagas (.xlsx/.xlsm) | consulta na tela | **Supabase** + localStorage |
@@ -50,12 +50,14 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
   - **O travessão** de "segunda fase – entrevista" some na extração do PDF; a lista tem as variantes.
   - **Itens dispensados** pela resposta anterior (`ausenciaEsperada`: "Qual", "Especificar", 4.2 sem entrevista, quantidade com "Todos") não entram no aviso de pergunta não localizada.
   - **Unidade** (`aplicarUnidadeNovo`): vale o nome informado (1.1), em maiúsculas e marcado para conferência. O nome é comparado (`chaveUnidade`) com o da planilha para a sigla; divergência, sigla ausente (com sugestão por `siglasPorNome`) e nome em branco geram aviso.
-  - **Consulta** (3.4) vale para as duas modalidades. A webcam (3.5) só decide o modelo on-line sem consulta; consulta + webcam usa o modelo com consulta, com aviso.
+  - **Consulta** (3.4) vale para as duas modalidades. A webcam (3.5) só decide o modelo on-line sem consulta; consulta + webcam usa o modelo com consulta, com aviso. A opção do travamento ("…, sem utilização de webcam") também contém a palavra "webcam", então é testada antes (corrigido na v3.28.1).
+  - **Especificação da consulta** (3.4, "Especificar") preenche o campo `CONSULTA_ESPECIFICACAO` (desde a v3.28), ajustado por `ajustarEspecificacaoConsulta` e marcado para conferência.
   - **Composição:** usa o peso das objetivas informado (4º parâmetro de `sugestaoComposicao`) e avisa se a soma não der 10.
   - **Semestres** separados (`ordinalDoSemestre`): "0" ou em branco deixa vazio.
   - **"Incluindo empates"** na entrevista leva a `DESEMPATE_TEXTO` = convocar todos os empatados.
   - **Código de Ética** (5.2) não marca a caixa do Anexo I sozinho, por decisão do usuário. Ele aparece no quadro de conferência.
-  - **Respostas sem lugar no edital** (1.2, 1.3, 1.4, observações do 3.3, especificação do 3.4, 3.6, 5.2 e 6) vão para `respostasFormulario`: quadro "Outras respostas do formulário" na Etapa 2, só leitura, salvo no rascunho (campo opcional `respostasFormulario`).
+  - **Respostas sem lugar no edital** (1.2, 1.3, 1.4, observações do 3.3, 3.6, 5.2 e 6) vão para `respostasFormulario`: quadro "Outras respostas do formulário" na Etapa 2, só leitura, salvo no rascunho (campo opcional `respostasFormulario`).
+- **Consulta durante a prova** (v3.28): o modelo só traz a frase fixa "Poderá haver consulta durante a realização da prova." (`FRASE_CONSULTA`). Com o campo `CONSULTA_ESPECIFICACAO` preenchido, `subTokens` completa a frase com ", restrita a: [texto]."; vazio, sai a frase do modelo, com aviso dinâmico em `reqEmptyAvisos`. O número do item vai para o rótulo do campo pelo registro de `corpoEditalHTML`. O padrão é "lei seca", usado quando há consulta sem especificação (formulário novo sem "Especificar", formulário antigo, rascunho anterior à v3.28), sempre com aviso. `camposParaConferir` também marca campos não obrigatórios ("confira" e contorno vermelho até a edição manual).
 - A sigla da unidade sugere o nome por extenso (`nomeUnidadePorExtenso`). A sugestão fica **marcada para conferência** até a pessoa editar o campo.
 - Prazo e duração da prova são lidos de textos livres ("3 (três) horas", "das 9h às 12h") por `lerDuracao`. O que não for entendido fica em branco, com aviso.
 
@@ -108,12 +110,14 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 **Como funciona**
 - Lê o .xlsx (`lerPlanilha` + `localizarCabecalho`).
 - Descarta reprovados, eliminados, desclassificados e ausentes.
+- **Cota na nota mínima** (desde a v3.32; caixa `p18CotaNota`, marcada por padrão e escondida atrás do botão "Mais opções" do passo 1): a Fábrica marca como REPROVADO todo mundo abaixo de 6, inclusive o cotista admitido com nota até 20% inferior. `casoCotaAbaixoMinima` resgata a linha só com REPROVADO (nunca eliminado, desclassificado ou ausente), com reserva reconhecida no GRUPO CADASTRO (as quatro, VS inclusive) e nota da coluna PROVA de 4,80 a 5,99 (`NOTA_MINIMA` = 6; conta em centésimos inteiros). O resgatado entra pela nota (`encaixarPorNota`: antes do primeiro convocado com nota menor) e gera aviso nominal. Com a caixa desmarcada, o caso é descartado, também com aviso. Mudar a caixa vale para o próximo envio da planilha. A regra é própria do estágio: não usa a coluna "Mínima" nem o código da Convocação da Residência.
 - A reserva vem do grupo do cadastro (`mapReserva`, sobre `TJPRCore.reconhecerReserva`).
 - **Modelo de dados:**
   - cada candidato guarda um `diaId`;
   - os dias são entidades próprias (quadro `.bloco-dia`; tudo começa em "A atribuir");
   - as colunas DATA e HORÁRIO são **derivadas** da alocação.
 - Avisa quando há empate na menor nota convocada.
+- **Reordenar** (passo 2): `ordenarPorNota` e `ordenarPorNome` (v3.29) ordenam **dentro de cada bloco**, sem desfazer a alocação. A ordem alfabética usa `TJPRCore.normName` + `localeCompare('pt-BR')`, com linhas sem nome no fim. Nos blocos com horário por candidato que já tinham horários, ela refaz os horários na nova ordem (mesma conta de `preencherHorariosDoDia`) e informa o que fez em `p18NotaOrdenar`. A ordenação por nota mantém o horário de cada pessoa.
 - Avisa quando falta o link da sala na modalidade on-line.
 - **Endereço em várias linhas** (v3.25): o campo do passo 3 é um `textarea`. `enderecoHtml` transforma cada linha numa quebra (`<br>`) dentro do mesmo parágrafo ENDEREÇO:, com o ponto final só no fim da última. Uma linha que seja só URL vira link.
 - **Um local por tabela** (v3.25, só no presencial): é a caixa `p18LocalPorTabela`, gravada em `estado.doc.localPorTabela`.
@@ -126,7 +130,7 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 
 **Saídas**
 - Documento com logotipo (PDF por impressão).
-- 7 blocos do Athos (os blocos 2 a 4 em texto puro, `BLOCOS_TEXTO_PURO`).
+- 7 blocos do Athos (os blocos 2 a 4 em texto puro, `BLOCOS_TEXTO_PURO`). No bloco 5 (conteúdo), `conteudoHtml(…, paraAthos)` põe `border="1" cellspacing="0" cellpadding="4"` na tabela, porque o Athos apaga o `style`. O bloco também ganha parágrafos vazios antes da frase de abertura, antes do miolo (DATA:), antes e depois de cada tabela (`comFolga`) e no fim (v3.30.1). O PDF do passo 4 não usa nada disso.
 - Lista de e-mails separada por `; ` e assunto do e-mail.
 - Rascunho .json (`ponto18`, **versao 2**, com migração da 1). É a referência de rascunho. Desde a v3.25, os dias levam `local`/`endereco` (e `titulo`, na v3.25.1) e o `doc` leva `localPorTabela`; um rascunho antigo abre com a opção desligada.
 
@@ -186,6 +190,14 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 
 As três ferramentas compartilham utilitários copiados (`semAcento`, `chaveNome`, `paraNumero` com digitação rápida, leitura de PDF por coordenadas, leitura da "Lista de dados dos inscritos"). Os grupos de cota são `ac`, `ppp`, `pcd` e `ind`.
 
+**Dois formatos de lista de inscritos** (as três leem os dois, cada uma com a própria cópia do código):
+- **Lista de dados** (o de sempre): `registroDaLinhaLista` usa a data de nascimento como marco do fim do nome. É tentada primeiro.
+- **Planilha exportada do Excel** (desde a v3.30): colunas Nº, Modalidade (inscrição), CPF, Nome Completo, Descricao Necessidade, Celular e E-mail, **sem nascimento**. `reconhecerLista` só cai em `reconhecerPlanilha` quando a Lista de dados não reconhece nada; o retorno traz `formato:'lista'|'planilha'`.
+  - A leitura é por coluna. `colunasDaPlanilha` acha o cabeçalho (só na 1ª página; vale para as seguintes) e o centro de cada coluna, e `celulasDaLinha` junta os trechos contínuos (vão > 8pt separa células) e manda cada um para a coluna de centro mais próximo. As células vêm centralizadas.
+  - A descrição da necessidade quebra em várias linhas acima e abaixo do registro e é descartada. Pedaço de nome numa linha à parte vai para o registro mais próximo na mesma página (até 12pt), antes ou depois do nome.
+  - Vírgula ou ponto e vírgula solto no fim do nome é retirado e listado em `ajustes`; linhas fora das colunas vão para `ignoradas`. Os dois aparecem no aviso do passo.
+  - Sem nascimento, Convocação e Classificação dão um aviso único quando **nenhum** inscrito tem data (em vez de listar todos). No quadro de 7 colunas, linha com 7 campos é lida como formato com nascimento mesmo com o campo vazio (`lerQuadroLista`).
+
 ### Gerador do Edital de Convocação para Entrevista — `residencia_convocacao.html`
 
 | | |
@@ -214,8 +226,10 @@ As três ferramentas compartilham utilitários copiados (`semAcento`, `chaveNome
 |---|---|
 | **Arquivos** | `residencia_classificacao_logic.js` |
 | **Bibliotecas** | `vendor/pdf.*`, `core.js` |
-| **Passos** | (1) Lista de dados → (2) Selecionar → (3) Tabelas de classificação → (4) Dados do edital → (5) Edital gerado |
+| **Passos** | (1) Lista de dados → (1.1, opcional) PDF de notas → (2) Selecionar → (3) Tabelas de classificação → (4) Dados do edital → (5) Edital gerado |
 
+- **PDF complementar (v3.31):** `lerNotasEdital` usa o leitor local de PDF e as linhas por coordenadas da Residência. Lê tabelas com nome e nota, com ou sem ordem, horário e divisões por reserva. No edital de convocação, a coluna “NOTA” é a **nota da prova**. No resultado das entrevistas, é a **nota da entrevista**. Colunas com a etapa por extenso têm prioridade. Cabeçalhos ambíguos e linhas com nota ausente, ilegível ou fora de 0 a 10 geram aviso.
+- **Cruzamento:** `cruzarNotasEdital` usa o nome completo normalizado. O Passo 2 pré-seleciona as correspondências únicas e mostra as notas importadas. Repetições entre tabelas contam uma vez. Homônimos, nomes ausentes e notas conflitantes ficam para conferência nos avisos. A modalidade continua vindo da lista de inscritos. O Passo 3 aproveita as notas da seleção, inclusive zero. Sem o PDF, a seleção e o preenchimento continuam manuais. O rascunho guarda as notas já processadas.
 - **Regras:** a estrutura é a mesma da Convocação, com três notas: prova, entrevista e final (`calcularMedia`). Se a nota final for editada e não bater com a média, ela aparece sinalizada (`notaFinalDivergente`). O desempate usa a nota final.
 - **Saída:** 6 blocos (o preâmbulo vem sem a linha do Tribunal, porque o Athos já a imprime), PDF e rascunho .json.
 - **Armadilha:** o HTML diz que o Bloco 1 "não sai no PDF", mas `imprimirPdf` e `copiarTudo` o incluem.

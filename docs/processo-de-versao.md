@@ -37,8 +37,6 @@ const CHANGELOG = [
 
 ## Mensagem de commit
 
-O usuário publica pelo site do GitHub. Na caixa "Commit changes", use:
-
 ```
 v3.24 - Ponto 20: o que mudou, em uma linha
 
@@ -48,23 +46,70 @@ v3.24 - Ponto 20: o que mudou, em uma linha
 
 O título do commit reproduz o `titulo` do changelog, precedido da versão.
 
-## Publicação pelo site do GitHub (sem git local)
+## Repositório e branches
 
-1. **Lista de arquivos alterados.** Se não houver lista da sessão, um bom indício é a data de modificação: os arquivos extraídos do .zip têm todos a mesma data, e o que foi editado depois fica mais novo. No macOS/Linux:
+- Repositório: `tjprselecao/ia-sps`, **público**.
+- **`Instructo-IA`**: branch de trabalho **e** a branch que o GitHub Pages publica. Um push nela põe o portal no ar em poucos minutos.
+- **`main`**: recebe as mudanças da `Instructo-IA` de tempos em tempos, por merge, quando o usuário pedir (§ Merge na main). Ninguém publica direto na `main`.
+- `P18-Beta` e `test-update`: branches antigas de teste.
+- **Autor dos commits:** `tjprselecao`. Em cada clone novo, configure o autor só naquele repositório, com o e-mail que já aparece no histórico:
+  ```
+  git config user.name tjprselecao
+  git config user.email "$(git log -1 --format=%ae --author=tjprselecao)"
+  ```
+
+## Publicação pelo Git
+
+Desde a v3.32.1 o portal é publicado pelo Git. O upload pelo site ficou como plano B (§ abaixo).
+
+**Preparar uma máquina (uma vez):**
+1. Ter o Git. O macOS já traz; no Windows, instale o Git for Windows ou o GitHub Desktop.
+2. Clonar numa pasta fixa, fora de Downloads (no Mac do usuário: `~/Projetos/ia-sps`):
    ```
-   find . -type f -newer index.html -not -path './.git/*'
+   git clone -b Instructo-IA https://github.com/tjprselecao/ia-sps
    ```
-   Se o próprio `index.html` foi alterado, use outro arquivo não tocado como referência. **Arquivo movido** mantém a data antiga e não aparece nessa busca: liste-o à mão, como upload no caminho novo e exclusão no antigo.
-2. No GitHub, abra o repositório e use **Add file → Upload files**. Arraste os arquivos ou **pastas**: arrastar uma pasta mantém a estrutura, o que vale para `docs/` e `.claude/`. Arquivos com o mesmo caminho são **substituídos**.
-3. **Exclusões não acontecem por upload.** Abra o arquivo no site e use o menu "…" → **Delete file**, um a um.
-4. Preencha a mensagem de commit (modelo acima) e confirme na branch principal.
-5. Espere o GitHub Pages republicar (alguns minutos, acompanhando a aba **Actions**, se estiver visível). Depois abra o portal, force a atualização (Ctrl+F5) e confira a versão no cabeçalho.
-6. **Pastas ocultas:** no Finder e no Explorer, `.claude/` não aparece por padrão. No macOS, use Cmd+Shift+. para exibir.
+3. Configurar o autor (§ Repositório e branches).
+4. Credencial: se o `git push` pedir login, use o **GitHub Desktop** (File → Add Local Repository → a pasta do clone) e envie pelo botão **Push origin**. Ele guarda a credencial. Em 2026-12, o `gh auth login` falhou com HTTP 500 no Mac do usuário.
+
+**A cada mudança:**
+1. **Antes de começar:** `git pull`. Outra máquina ou uma sessão na nuvem pode ter publicado.
+2. Implementar, revisar ([`revisao.md`](revisao.md)) e versionar (seções acima).
+3. Conferir `git status` e `git diff`: só os arquivos esperados, **nenhum dado real**. O `.gitignore` bloqueia PDF, planilha, CSV, `.zip` e `Recursos/old/`, mas não substitui a conferência (um backup `.json` de rascunho, por exemplo, não é bloqueado).
+4. `git add` dos arquivos pelo nome e `git commit` com a mensagem do modelo. Arquivo excluído ou movido: `git rm` ou `git mv`, no mesmo commit.
+5. `git push`. Depois de alguns minutos, abrir o portal, forçar a atualização (Cmd+Shift+R no Mac, Ctrl+F5 no Windows) e conferir a versão no cabeçalho.
+6. Ao entregar, a IA informa o commit enviado (hash e título).
+
+**Sessões na nuvem** (claude.ai/code, Jules, Codex e afins): trabalham numa branch própria e abrem um pull request para a `Instructo-IA`. Só entra no ar quando o usuário faz o merge no site. Depois, `git pull` nas máquinas locais.
+
+## Merge na main
+
+Quando o usuário pedir. Pelo site: **Pull requests → New pull request**, base `main` ← compare `Instructo-IA` → **Merge**. Pelo Git:
+
+```
+git fetch origin
+git checkout main
+git pull
+git merge Instructo-IA
+git push origin main
+git checkout Instructo-IA
+```
+
+- Situação em 2026-12-10 (v3.32.1): a `main` está na v3.27 e tem um commit próprio, a v3.27 enviada por upload direto também na `main`. O conteúdo é o mesmo da v3.27 da `Instructo-IA`, mas, por ter subido duas vezes, o primeiro merge dá conflito em `changelog.js`, `ferramentas.js`, `edital_logic.js`, `docs/catalogo-ferramentas.md` e `docs/dominio.md`. Resolva todos ficando com a versão da `Instructo-IA`: nada se perde.
+- Para não repetir o conflito, nunca publique direto na `main`.
+
+## Plano B: upload pelo site do GitHub
+
+Numa máquina sem Git:
+1. Liste os arquivos alterados. Sem lista da sessão, use a data de modificação: `find . -type f -newer index.html` (troque `index.html` por outro arquivo não tocado, se for o caso). Arquivo movido mantém a data antiga: liste-o à mão.
+2. No GitHub, escolha a branch **`Instructo-IA`** e use **Add file → Upload files**. Arrastar uma pasta mantém a estrutura. Arquivos com o mesmo caminho são substituídos.
+3. Exclusões não acontecem por upload: abra o arquivo no site e use "…" → **Delete file**.
+4. Preencha a mensagem de commit (modelo acima) e confirme.
+5. Depois, em toda máquina com clone: `git pull`.
 
 ## Antes de publicar
 
-- [ ] `/revisar` (ou o checklist em `.claude/skills/revisar/SKILL.md`) passou.
+- [ ] O checklist de [`revisao.md`](revisao.md) passou.
 - [ ] `VERSAO_APP` é igual a `CHANGELOG[0].v`.
 - [ ] A `descricao` da ferramenta no registro ainda corresponde ao que ela faz.
-- [ ] Os docs afetados foram atualizados (`/atualizar-docs`).
-- [ ] Nenhum arquivo de dados reais (planilha, PDF, backup .json) vai junto no upload.
+- [ ] Os docs afetados foram atualizados ([`revisao.md`](revisao.md) § 2).
+- [ ] Nenhum arquivo de dados reais (planilha, PDF, backup .json) vai junto no commit.

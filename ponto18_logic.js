@@ -248,6 +248,38 @@ function mapReserva(v){
   return { code:r.codigos.join(', '), desconhecidos:r.desconhecidos };
 }
 
+/* Cota na nota mínima: o edital admite à entrevista o cotista (qualquer das
+   quatro reservas) com nota da prova até 20% inferior à mínima de 6, ou seja,
+   a partir de 4,80. A Fábrica de Provas não conhece a regra e marca esse
+   cotista como REPROVADO. A conta é em centésimos inteiros porque 6*0,8 dá
+   4,800000000000001 em ponto flutuante. */
+var NOTA_MINIMA=6;
+var NOTA_MINIMA_COTA_CENT=Math.round(NOTA_MINIMA*0.8*100);
+
+// Linha REPROVADO que a regra da cota alcança -> {reserva, nota}; senão null.
+// Eliminado, desclassificado e ausente nunca entram, mesmo sendo cotistas.
+function casoCotaAbaixoMinima(classificacao, prova, grupoCadastro){
+  if(!/REPROV/.test(classificacao) || /ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)) return null;
+  var reserva=mapReserva(grupoCadastro).code;
+  var nota=paraNumero(prova);
+  if(!reserva || nota==null) return null;
+  var cent=Math.round(nota*100);
+  if(cent<NOTA_MINIMA_COTA_CENT || cent>=NOTA_MINIMA*100) return null;
+  return { reserva:reserva, nota:nota };
+}
+
+// Encaixa cada cotista resgatado antes do primeiro convocado com nota menor,
+// sem mexer na ordem dos demais.
+function encaixarPorNota(lista, novos){
+  novos.forEach(function(c){
+    var pos=lista.length;
+    for(var k=0;k<lista.length;k++){
+      if(lista[k].nota!=null && lista[k].nota<c.nota){ pos=k; break; }
+    }
+    lista.splice(pos,0,c);
+  });
+}
+
 // Cabeçalhos aceitos para cada campo do relatório da Fábrica de Provas.
 var COLS_RELATORIO={
   classificacao:['CLASSIFICACAO','CLASSIFICACAO FINAL','CLASS','COLOCACAO','SITUACAO'],
@@ -358,6 +390,8 @@ function importarRelatorio(aoa){
   }
 
   var cands=[], avisos=[], descartados=0, temReserva=false;
+  var cotaNota=$('p18CotaNota').checked, resgatados=[], avisosCota=[];
+  var limiteCota=fmtNota(NOTA_MINIMA_COTA_CENT/100);
 
   for(var i=cab.indice+1; i<aoa.length; i++){
     var linha=aoa[i]||[];
@@ -368,7 +402,19 @@ function importarRelatorio(aoa){
     if(!nome && !inscricao) continue;                       // linha em branco
 
     var classificacao=normHeader(cel('classificacao'));
-    if(/REPROV|ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)){ descartados++; continue; }
+    var pelaCota=false;
+    if(/REPROV|ELIMIN|DESCLASSIFIC|AUSENTE|FALTOU/.test(classificacao)){
+      var caso=casoCotaAbaixoMinima(classificacao, cel('prova'), cel('grupoCadastro'));
+      if(!caso){ descartados++; continue; }
+      var quem=nome.toUpperCase()+' (reserva '+caso.reserva+', nota '+fmtNota(caso.nota)+')';
+      if(!cotaNota){
+        descartados++;
+        avisosCota.push('Linha '+(i+1)+' da planilha: '+quem+' — cotista com nota entre '+limiteCota+' e '+fmtNota(NOTA_MINIMA)+' marcado como REPROVADO pela Fábrica de Provas foi descartado, porque a regra da cota está desligada em “Mais opções”.');
+        continue;
+      }
+      pelaCota=true;
+      avisosCota.push('Linha '+(i+1)+' da planilha: '+quem+' — marcado como REPROVADO pela Fábrica de Provas, mas convocado pela regra da cota (nota mínima de '+limiteCota+' para cotistas). Confira.');
+    }
 
     var c=novoCand();
     c.inscricao=inscricao;
@@ -389,8 +435,10 @@ function importarRelatorio(aoa){
     }
     if(!c.inscricao) avisos.push('Linha '+(i+1)+' da planilha ('+nome+'): inscrição em branco ou não numérica.');
 
-    cands.push(c);
+    (pelaCota ? resgatados : cands).push(c);
   }
+  encaixarPorNota(cands, resgatados);
+  avisos=avisosCota.concat(avisos);
 
   if(!cands.length){
     status('<strong>Nenhum candidato aproveitado.</strong> A planilha foi lida, mas todas as linhas ou estavam vazias ou constavam como reprovadas ('+descartados+' descartada(s)).','warn');
@@ -414,6 +462,7 @@ function importarRelatorio(aoa){
   renderQuadro();
 
   var msg='<strong>'+cands.length+' convocado(s)</strong> importado(s)';
+  if(resgatados.length) msg+=', dos quais <strong>'+resgatados.length+' cotista(s)</strong> marcado(s) como REPROVADO pela Fábrica e convocado(s) pela regra da cota';
   if(descartados) msg+=' — <strong>'+descartados+'</strong> reprovado(s) descartado(s)';
   msg+='. A coluna RESERVA foi '+(temReserva?'ligada (há cotistas na lista)':'mantida desligada (nenhum cotista na lista)')+'.';
   if(avisos.length) msg+=' Há <strong>'+avisos.length+' ponto(s)</strong> para conferir logo abaixo da tabela.';
@@ -1209,6 +1258,42 @@ function ordenarPorNota(){
   estado.dias.forEach(function(d){ saida=saida.concat(linhasDoDia(d.id).slice().sort(porNota)); });
   saida=saida.concat(naoAlocados().slice().sort(porNota));
   estado.cands=saida;
+  $('p18NotaOrdenar').textContent='';
+  renderQuadro();
+}
+
+// Ordem alfabética, também DENTRO de cada bloco (sem acento nem caixa, como o
+// normName do core; linhas sem nome vão para o fim). Com nomes em outra ordem,
+// o horário individual de cada um ficaria fora de sequência: nos blocos com
+// "um horário por candidato" que já tinham horários, eles são refeitos na nova
+// ordem a partir do "a partir de" e do intervalo — e a nota ao lado do botão
+// diz em quais blocos isso aconteceu (ou por que não deu).
+function ordenarPorNome(){
+  var porNome=function(a,b){
+    var na=C.normName(a.nome), nb=C.normName(b.nome);
+    if(!na || !nb) return (na?0:1)-(nb?0:1);
+    return na.localeCompare(nb,'pt-BR');
+  };
+  var saida=[], refeitos=[], semInicio=[];
+  estado.dias.forEach(function(d,k){
+    var lista=linhasDoDia(d.id).slice().sort(porNome);
+    saida=saida.concat(lista);
+    var comHora=comNome(lista).some(function(c){ return !!c.hora; });
+    if(d.horarioModo==='geral' || !comHora) return;
+    var ini=interpretarHora(d.horaInicial);
+    if(!ini){ semInicio.push(rotuloDia(k)); return; }
+    var passo=Number(d.intervalo)||0, min=ini.h*60+ini.m;
+    comNome(lista).forEach(function(c){
+      c.hora={h:Math.floor(min/60)%24, m:min%60};
+      min+=passo;
+    });
+    refeitos.push(rotuloDia(k)+' (a partir de '+fmtHora(ini)+', a cada '+passo+' min)');
+  });
+  saida=saida.concat(naoAlocados().slice().sort(porNome));
+  estado.cands=saida;
+  $('p18NotaOrdenar').textContent='Ordem alfabética aplicada em cada bloco.'
+    + (refeitos.length ? ' Horários refeitos na nova ordem: '+refeitos.join('; ')+'.' : '')
+    + (semInicio.length ? ' Horários NÃO refeitos (horário inicial inválido): '+semInicio.join('; ')+' — corrija o "a partir de" e use "Preencher horários".' : '');
   renderQuadro();
 }
 
@@ -1393,7 +1478,10 @@ function celulaTexto(c, col){
 
 // Sem `listaDada`/`colsDadas`, monta a tabela única com todos os alocados.
 // Com eles, monta a tabela de um só dia (modo "Um local por tabela").
-function tabelaHtml(lh, listaDada, colsDadas){
+// `paraAthos`: a borda vai também nos atributos da tabela (border="1"…), como
+// na tabela que o Ponto 20 copia. O Athos descarta o atributo style ao colar,
+// e a borda feita só por CSS sumia; o atributo ele preserva. O PDF não usa.
+function tabelaHtml(lh, listaDada, colsDadas, paraAthos){
   var lhCel=lh||LH_CELULA;
   var cols=colsDadas||colunasAtivas();
   // só os alocados entram no documento; quem ficou em "A atribuir" é apontado
@@ -1428,7 +1516,8 @@ function tabelaHtml(lh, listaDada, colsDadas){
   // max-width:100% é a trava final: se ainda assim a soma das colunas passar da
   // área útil (nomes longos, link e horário juntos), a tabela encolhe para caber
   // na folha em vez de vazar a margem.
-  var h='<table style="border-collapse:collapse;table-layout:fixed;max-width:100%;'
+  var h='<table'+(paraAthos ? ' border="1" cellspacing="0" cellpadding="4"' : '')
+       +' style="border-collapse:collapse;table-layout:fixed;max-width:100%;'
        +'width:'+larguraTabela+';margin:32pt 0 28pt '+RECUO_TABELA_PT+'pt;">';
   h+='<colgroup>'+cols.map(function(c){
         return '<col style="width:'+(c.k==='nome' && larguraTabela==='100%' ? 'auto' : largura[c.k]+'pt')+';">';
@@ -1459,7 +1548,8 @@ function tabelaHtml(lh, listaDada, colsDadas){
    (passo 5) — no Athos, precedido da frase de abertura da SGP.  */
 // `lh` é a entrelinha dos parágrafos e `lhCel` a das células da tabela: o
 // documento do passo 4 usa as medidas dos modelos; o Bloco 4 do Athos, simples.
-function conteudoHtml(lh, lhCel){
+// `paraAthos` liga a borda por atributo na tabela (ver tabelaHtml).
+function conteudoHtml(lh, lhCel, paraAthos){
   var d=estado.doc, h='';
   // O parágrafo é de texto normal: o negrito fica SÓ na etiqueta (DATA:,
   // HORÁRIO:, LOCAL:, ENDEREÇO:, OBSERVAÇÕES:), nunca no que foi digitado.
@@ -1469,6 +1559,11 @@ function conteudoHtml(lh, lhCel){
   }
 
   var respiro='<p style="margin:0 0 28pt;line-height:'+(lh||LH_DOC)+';">&nbsp;</p>';
+  // No Athos, a folga de 32pt/28pt em volta da tabela some com o style: ela vai
+  // num parágrafo vazio antes (depois do ENDEREÇO:) e outro depois (antes de
+  // OBSERVAÇÕES:). O PDF continua só com as margens.
+  var vazio='<p style="'+P+'">&nbsp;</p>';
+  function comFolga(tab){ return (paraAthos && tab) ? vazio+tab+vazio : tab; }
   var dias=diasComCandidatos();
 
   if(usaLocalPorTabela()){
@@ -1491,7 +1586,7 @@ function conteudoHtml(lh, lhCel){
         h+=linha('LOCAL:', esc(normalizarModalidade(d.modalidade))+' | '+esc(comPontoFinal(dia.local)));
       if(String(dia.endereco||'').trim())
         h+=linha('ENDEREÇO:', enderecoHtml(dia.endereco));
-      h+=tabelaHtml(lhCel, comNome(linhasDoDia(dia.id)), colunasDoDia(dia));
+      h+=comFolga(tabelaHtml(lhCel, comNome(linhasDoDia(dia.id)), colunasDoDia(dia), paraAthos));
     });
     if(!dias.length) h+=respiro;
   } else {
@@ -1516,7 +1611,7 @@ function conteudoHtml(lh, lhCel){
     }
 
     // tabela dos convocados (sem convocados, mantém o respiro entre os blocos)
-    h += tabelaHtml(lhCel) || respiro;
+    h += comFolga(tabelaHtml(lhCel, null, null, paraAthos)) || respiro;
   }
 
   // observações (cada linha digitada vira um parágrafo; só a etiqueta é negrito)
@@ -1761,9 +1856,17 @@ function montarBlocosAthos(){
 
   // 5 — Conteúdo: frase de abertura da SGP + o mesmo miolo do PDF, em entrelinha
   // simples. Aqui as margens estruturais ficam (a folga antes e depois da
-  // tabela vem dos modelos e separa as partes do edital).
-  b[5]='<p style="margin:0 0 14pt;text-align:justify;font-weight:normal;'+CORPO_A+'">'+esc(FRASE_ABERTURA)+'</p>'
-     + conteudoHtml(LH_SIMPLES, LH_SIMPLES);
+  // tabela vem dos modelos e separa as partes do edital). Como o Athos descarta
+  // as margens junto com o style, o espaçamento que ele precisa vai em
+  // parágrafos vazios de verdade: um antes da frase de abertura, um entre ela e
+  // o miolo (antes de DATA:) e um depois da última linha — era o Enter que se
+  // acrescentava à mão a cada publicação.
+  var VAZIO_A='<p style="'+P_E_A_N+'">&nbsp;</p>';
+  b[5]=VAZIO_A
+     + '<p style="margin:0 0 14pt;text-align:justify;font-weight:normal;'+CORPO_A+'">'+esc(FRASE_ABERTURA)+'</p>'
+     + VAZIO_A
+     + conteudoHtml(LH_SIMPLES, LH_SIMPLES, true)
+     + VAZIO_A;
 
   // 6 — Data: só a data por extenso. A cidade e o ponto final são postos pelo
   // próprio Athos no campo dele, e vinham duplicados na publicação.
@@ -2059,6 +2162,11 @@ function iniciar(){
     }
     e.target.value='';
   });
+  alternarPainel('p18BtnMaisOpcoes','p18MaisOpcoes','Mais opções','Menos opções');
+  $('p18CotaNota').addEventListener('change', function(){
+    if(estado.cands.length)
+      status('A mudança na regra da cota vale para o próximo envio da planilha. Envie o relatório de novo para aplicá-la; a alocação dos dias recomeça.','warn');
+  });
   $('p18BtnExportar').addEventListener('click', exportarRascunho);
   $('p18BtnAbrirRascunho').addEventListener('click', function(){ $('p18Rascunho').click(); });
   $('p18Rascunho').addEventListener('change', function(e){
@@ -2090,6 +2198,7 @@ function iniciar(){
   $('p18QuantosModo').addEventListener('change', sincronizarControles);
   $('p18BtnCriarData').addEventListener('click', criarData);
   $('p18BtnOrdenar').addEventListener('click', ordenarPorNota);
+  $('p18BtnOrdenarNome').addEventListener('click', ordenarPorNome);
   $('p18BtnNovaLinha').addEventListener('click', function(){
     estado.cands.push(novoCand());   // linha nova nasce em "A atribuir"
     renderQuadro();

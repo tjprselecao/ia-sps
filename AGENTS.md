@@ -41,7 +41,7 @@
    - Use só as cores do Manual de Marca (tokens em `:root` do `core.css`, mais as gradações oficiais) e as pilhas de fonte do `core.css`.
    - O cabeçalho institucional é montado pelo `layout.js`.
    - É **proibido** criar logos para setores.
-5. **Rodapé padrão em toda página**, com o texto exato que está em [`.claude/rules/paginas-html.md`](.claude/rules/paginas-html.md). O Resultado Final tem uma variante própria do aviso.
+5. **Rodapé padrão em toda página**, com o texto que está em [`docs/paginas-html.md`](docs/paginas-html.md) § 3. A segunda frase do aviso varia conforme o destino dos dados (lá estão as variantes em uso).
 6. **Tudo em português do Brasil:** identificadores, comentários, mensagens e textos de interface.
 7. **Escape tudo** que vier de arquivo ou do usuário antes de inserir no HTML.
    - `TJPRCore.escapeHtml` serve para texto **e** para valor de atributo: escapa também as aspas desde a v3.24.
@@ -62,10 +62,10 @@ ler docs → ler o código envolvido → planejar (perguntar o que for decisão 
 → implementar reaproveitando → revisar → versionar → atualizar os docs afetados
 ```
 
-- **Revisar:** checklist em [`.claude/skills/revisar/SKILL.md`](.claude/skills/revisar/SKILL.md). Vale para qualquer IA, não só para o Claude.
-- **Versionar:** [`docs/processo-de-versao.md`](docs/processo-de-versao.md).
-- **Ferramenta nova:** roteiro e modelos em [`.claude/skills/nova-ferramenta/`](.claude/skills/nova-ferramenta/SKILL.md).
-- **Docs desatualizados:** roteiro em [`.claude/skills/atualizar-docs/SKILL.md`](.claude/skills/atualizar-docs/SKILL.md).
+- **Revisar:** checklist em [`docs/revisao.md`](docs/revisao.md) § 1.
+- **Versionar e publicar:** [`docs/processo-de-versao.md`](docs/processo-de-versao.md).
+- **Ferramenta nova:** esqueleto, rodapé e roteiro em [`docs/paginas-html.md`](docs/paginas-html.md).
+- **Docs desatualizados:** roteiro em [`docs/revisao.md`](docs/revisao.md) § 2.
 
 ## Mapa da documentação
 
@@ -75,21 +75,21 @@ ler docs → ler o código envolvido → planejar (perguntar o que for decisão 
 | [`docs/arquitetura.md`](docs/arquitetura.md) | Arquivos, montagem das páginas, registro, bibliotecas, persistência, como rodar |
 | [`docs/core-api.md`](docs/core-api.md) | API do `TJPRCore` e globais, mais as **implementações de referência** dos utilitários |
 | [`docs/componentes-ui.md`](docs/componentes-ui.md) | Catálogo das classes do `core.css`, com trechos de HTML |
+| [`docs/paginas-html.md`](docs/paginas-html.md) | Esqueleto da página, ordem dos scripts, rodapé padrão e roteiro de ferramenta nova |
+| [`docs/revisao.md`](docs/revisao.md) | Checklist de revisão antes do commit e auditoria dos docs |
 | [`docs/catalogo-ferramentas.md`](docs/catalogo-ferramentas.md) | Ficha de cada ferramenta: entradas, saídas, regras e armadilhas |
 | [`docs/dominio.md`](docs/dominio.md) | Glossário, fluxo do processo seletivo, cotas, desempate, Athos, Hércules |
 | [`docs/identidade-visual.md`](docs/identidade-visual.md) | Manual de Marca do TJPR e como o portal o aplica |
 | [`docs/nuvem-supabase.md`](docs/nuvem-supabase.md) | Persistência compartilhada: tabelas, contratos, SQL, cuidados |
 | [`docs/estilo-de-codigo.md`](docs/estilo-de-codigo.md) | Convenções de JS, HTML, CSS, comentários e textos |
-| [`docs/processo-de-versao.md`](docs/processo-de-versao.md) | Numeração, changelog, publicação por upload no GitHub |
+| [`docs/processo-de-versao.md`](docs/processo-de-versao.md) | Numeração, changelog, branches, publicação pelo Git e merge na `main` |
 | [`docs/backlog-tecnico.md`](docs/backlog-tecnico.md) | Problemas conhecidos e oportunidades de melhoria |
 
 ## Publicação (como o usuário trabalha)
 
-- O usuário **não usa git na linha de comando**. Ele baixa o .zip do GitHub, trabalha localmente e **sobe os arquivos alterados pelo site do GitHub**.
-- Ao concluir uma tarefa que altera arquivos, entregue:
-  1. a **mensagem de commit** sugerida;
-  2. a **lista exata de arquivos** novos ou alterados, com o caminho, para upload;
-  3. os arquivos a **excluir** no site, se houver.
-
-  Detalhes em [`docs/processo-de-versao.md`](docs/processo-de-versao.md).
-- O usuário alterna entre várias máquinas e não sincroniza sessões de IA. **Todo conhecimento durável vai para `docs/`**, nunca só para a memória local da ferramenta de IA.
+- O projeto é versionado com **Git** no repositório `tjprselecao/ia-sps`. A branch **`Instructo-IA`** é a de trabalho **e** a que o GitHub Pages publica: um push nela põe o portal no ar. A `main` só recebe merges periódicos, quando o usuário pedir.
+- **Antes de começar:** `git pull`. O usuário alterna entre máquinas e sessões na nuvem.
+- **Ao concluir**, quando o usuário pedir para publicar: revise (`docs/revisao.md`), versione, confira `git status` (nenhum dado real) e faça **commit e push** na `Instructo-IA`, com a mensagem no modelo de `docs/processo-de-versao.md` e autor `tjprselecao`. Informe o commit enviado.
+- **Sessões na nuvem** (claude.ai/code, Jules, Codex…) trabalham numa branch própria e abrem pull request para a `Instructo-IA`; o usuário faz o merge.
+- Sem Git na máquina, vale o plano B (upload pelo site), descrito em [`docs/processo-de-versao.md`](docs/processo-de-versao.md).
+- O usuário alterna entre várias máquinas e IAs e não sincroniza sessões. **Todo conhecimento durável vai para `docs/`**, nunca só para a memória local da ferramenta de IA.

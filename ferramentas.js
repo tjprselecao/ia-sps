@@ -18,7 +18,7 @@
 
 // Versão exibida no canto do cabeçalho (formato "v. x.y.z"). Atualizar aqui a
 // cada commit versionado, acompanhando o número usado na mensagem do commit.
-const VERSAO_APP='3.27';
+const VERSAO_APP='3.32.2';
 
 const SECOES=[
   {
@@ -167,7 +167,7 @@ const FERRAMENTAS=[
     cor:"--mint",
     eyebrow:"Resultado do certame",
     titulo:"Gerador do Edital de Classificação Final",
-    descricao:"Lê a Lista de dados dos inscritos, separa os candidatos marcados por cota de reserva em tabelas editáveis por arrastar e soltar, com nota da prova, da entrevista e final digitadas à mão, e gera o Edital de Classificação Final pronto para copiar no Athos."
+    descricao:"Cruza a lista de inscritos com um PDF opcional de notas da prova ou da entrevista. Permite conferir a seleção, editar as notas por cota e gerar o Edital de Classificação Final para o Athos."
   },
 
   /* ---------- Fluxo de Processo Seletivo ---------- */

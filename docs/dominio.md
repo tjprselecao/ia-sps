@@ -44,6 +44,8 @@ Resumo do quadro inicial (`QUADRO_SEMENTE` em `fluxo_logic.js`). **O quadro vivo
 
 Residência: Convocação para Entrevista → Classificação Final → Arquivo do Hércules (ensalamento previsto, ainda não construído).
 
+Na Residência, a coluna **NOTA** do edital de convocação para entrevista registra a **nota da prova**. Para a Classificação Final, a nota da entrevista vem do resultado informado pela unidade. O horário da convocação e a repetição de um nome nas listas de reserva não representam outra avaliação.
+
 ## Reservas de vagas (cotas)
 
 | Código no edital | Grupo | % (modelos) | Coluna do Hércules | Residência |
@@ -57,7 +59,7 @@ Residência: Convocação para Entrevista → Classificação Final → Arquivo 
 - **"Sem reserva":** a lista `SEM_RESERVA` do `core.js` traz os textos que significam ausência de cota (`-`, `N/A`, "Não", "Nenhuma", `AC`, "Ampla concorrência", "Geral", "Sem reserva", "Não cotista"…). Isso **não é erro**.
 - **Reserva não reconhecida:** nunca vira "sem cota" em silêncio. Gera aviso com o texto original.
 - **Vocabulário único:** o texto da Fábrica e da Lista de dados varia ("Preto ou pardo", "Pessoa Preta ou Parda", "PcD", "PNE", o próprio código "2.1.1"…). Desde a v3.24, todas as ferramentas reconhecem esses textos do mesmo jeito, por `TJPRCore.reconhecerReserva` (ver [`core-api.md`](core-api.md) § 1). Para aceitar uma grafia nova, acrescente-a lá, e nunca num mapa da ferramenta.
-- **Item da cota de nota do Edital de Abertura** (opcional, ligado por padrão; 6.1.3 na prova presencial, 7.1.3 na on-line): candidatos cotistas são admitidos à entrevista com nota até **20% inferior** à mínima. O item da classificação final traz a ressalva "ressalvado o item …". O Resultado Final apenas informa isso; não aplica a regra. A Fábrica de Provas também não aplica: marca como "(Reprovado)" todo mundo abaixo da mínima. A Convocação da Residência corrige isso no cruzamento com o relatório, desde a v3.26 (ver a ficha dela).
+- **Item da cota de nota do Edital de Abertura** (opcional, ligado por padrão; 6.1.3 na prova presencial, 7.1.3 na on-line): candidatos cotistas são admitidos à entrevista com nota até **20% inferior** à mínima. O item da classificação final traz a ressalva "ressalvado o item …". O Resultado Final apenas informa isso; não aplica a regra. A Fábrica de Provas também não aplica: marca como "(Reprovado)" todo mundo abaixo da mínima. A Convocação da Residência corrige isso no cruzamento com o relatório, desde a v3.26, e o Ponto 18 na leitura do relatório de convocação, desde a v3.32: no estágio, vale para as quatro reservas, com mínima de 6 e nota da coluna PROVA a partir de 4,80 (ver as fichas).
 - **Nota mínima:** os modelos de edital usam a nota mínima de 60%.
 
 ### Ordem de chamamento da Residência (Decisão 11697384)
@@ -78,6 +80,8 @@ Residência: Convocação para Entrevista → Classificação Final → Arquivo 
 Implementado em `reordenarPorNotaEIdade` (Residência), no modo manual do Ponto 20 e no Resultado Final.
 
 O Edital de Abertura oferece, para a convocação à entrevista, duas redações para o empate na nota de corte: "convocar todos os empatados" ou "critério de desempate (data de nascimento)". O Ponto 18 avisa quando há empate na menor nota convocada.
+
+**Consulta durante a prova (Edital de Abertura, desde a v3.28):** quando a prova permite consulta, o item diz o que pode ser consultado: "Poderá haver consulta durante a realização da prova, restrita a: …". A especificação vem do item 3.4 do formulário novo; sem ela, o padrão definido pela seção é **"lei seca"**.
 
 ## Formatos
 
@@ -108,7 +112,9 @@ O Edital de Abertura oferece, para a convocação à entrevista, duas redações
 - **O que o modelo do Athos já acrescenta:** "EDITAL DE", "SEI!TJPR N°", a cidade e o ponto final da data. **Não duplique.** Os Pontos 14 e 18 tiram a cidade e o ponto do bloco de data. O Edital de Abertura ainda os mantém (ver backlog).
 - **O Athos descarta o atributo `style`:**
   - as classes são convertidas em atributos `align="…"` e `<b>` de verdade (`aplicarEstilosInline`/`htmlComEstilosInline`);
-  - tabelas levam `border="1"`, porque a borda de 0,5pt sumia no PDF.
+  - tabelas levam `border="1"`, porque a borda de 0,5pt sumia no PDF;
+  - a borda feita só por CSS some ao colar. O atributo `border="1" cellspacing="0" cellpadding="4"` sobrevive: é o que o Ponto 20 (`buildCleanTableHTML`) sempre usou e, desde a v3.30.1, o bloco de conteúdo do Ponto 18;
+  - margens (`margin`) também somem: o espaçamento que o documento precisa no Athos vai em parágrafos vazios (`<p>&nbsp;</p>`). No Ponto 18: antes da frase de abertura, antes de DATA:, antes e depois de cada tabela e depois da última linha.
 - **`EDITAL N° $$(numerar automaticamente)%%`:** marcador que o Athos troca pela numeração ao salvar. Se o usuário informar só o número (ex.: `2870/2026`), a ferramenta acrescenta "EDITAL N°".
 - **Colar no editor do SEI:** copie HTML limpo, por um ouvinte de `copy` como em `edital_logic.js`. Copiar a seleção viva da página leva junto o fundo cinza.
 - **Fontes dos documentos:** cada documento segue o modelo oficial. Calibri/Carlito no Edital e no Ponto 14, Times New Roman 11pt na Residência, Arial/Helvetica no Resultado Final. **Não mude sem pedido.**

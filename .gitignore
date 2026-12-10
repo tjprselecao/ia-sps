@@ -1,0 +1,15 @@
+# Arquivos do sistema
+.DS_Store
+
+# Dados reais de candidatos: NUNCA vão para este repositório público.
+# Para versionar de propósito um arquivo desses tipos (sem dados reais),
+# use "git add -f".
+Recursos/old/
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*.zip
+
+# Configurações locais de assistentes de IA
+.claude/settings.local.json
