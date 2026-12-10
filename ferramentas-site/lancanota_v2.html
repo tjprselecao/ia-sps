@@ -175,6 +175,53 @@
     color:var(--ln-txt);
   }
 
+  /* Barra discreta de rascunho automático + arquivo .json (integrada ao miolo) */
+  .ln-rascunho{
+    background:var(--ln-paper);
+    border:1px solid var(--ln-line);
+    border-radius:var(--ln-r);
+    padding:12px 18px;
+    margin:0 0 22px;
+  }
+  .ln-rascunho-linha{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .ln-rascunho-txt{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:13.5px;
+    line-height:1.45;
+    color:var(--ln-txt);
+    min-width:220px;
+    flex:1 1 320px;
+  }
+  .ln-rascunho-ico{
+    width:26px;
+    height:26px;
+    border-radius:50%;
+    background:var(--ln-white);
+    border:1px solid var(--ln-line);
+    color:var(--ln-teal);
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  .ln-rascunho-acoes{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:8px;
+  }
+  .ln-rascunho .ln-aviso{
+    margin-top:10px;
+  }
+
   /* Cartões de etapa (sombra suave e divisórias limpas do Estagiário - TJPR) */
   .ln-step{
     background:var(--ln-white);
@@ -669,8 +716,26 @@
       <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">3</span>Clique em Baixar PDF</span></li>
       <li><span class="ln-rota-card"><span class="ln-rota-num" aria-hidden="true">4</span>Junte o PDF no SEI!TJPR e envie à Divisão de Estágio (DSERFTA)</span></li>
     </ol>
-    <p class="ln-guia-nota">Os dados digitados permanecem apenas no seu navegador e não são enviados pela internet. O PDF é gerado diretamente como arquivo A4 pesquisável (sem cabeçalhos do navegador), com os candidatos organizados automaticamente em ordem alfabética.</p>
+    <p class="ln-guia-nota">Os dados digitados permanecem apenas no seu navegador (salvos automaticamente neste computador, com opção de salvar e reabrir rascunho em arquivo) e não são enviados pela internet. O PDF é gerado diretamente como arquivo A4 pesquisável, com os candidatos organizados automaticamente em ordem alfabética.</p>
   </aside>
+
+  <!-- Barra de rascunho automático (cache local) e arquivo .json -->
+  <section class="ln-rascunho no-print" aria-label="Rascunho local e arquivo">
+    <div class="ln-rascunho-linha">
+      <div class="ln-rascunho-txt">
+        <span class="ln-rascunho-ico" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        </span>
+        <span id="lnRascunhoInfo" role="status" aria-live="polite">Rascunho: o preenchimento é salvo automaticamente neste navegador.</span>
+      </div>
+      <div class="ln-rascunho-acoes">
+        <input type="file" id="lnRascunhoArquivo" accept="application/json,.json" style="display:none;">
+        <button type="button" class="ln-btn-sec" id="lnBtnRascunhoSalvar">Salvar rascunho (.json)</button>
+        <button type="button" class="ln-btn-sec" id="lnBtnRascunhoAbrir">Abrir rascunho</button>
+      </div>
+    </div>
+    <div id="lnRascunhoErro" class="ln-aviso" role="alert"></div>
+  </section>
 
   <!-- Passo 1: identificação da unidade, do SEI, da etapa e do responsável (um por linha) -->
   <section class="ln-step no-print">
@@ -905,12 +970,12 @@
     return el;
   }
 
-  let urlBlobAtiva = '';
+  const blobsAtivos = { pdf: '', rascunho: '' };
 
-  function revogarBlobAtivo(){
-    if(urlBlobAtiva){
-      try{ URL.revokeObjectURL(urlBlobAtiva); } catch(_){}
-      urlBlobAtiva = '';
+  function revogarBlob(chave){
+    if(blobsAtivos[chave]){
+      try{ URL.revokeObjectURL(blobsAtivos[chave]); } catch(_){}
+      blobsAtivos[chave] = '';
     }
   }
 
@@ -942,11 +1007,34 @@
     }
   }
 
+  function mostrarErroRascunho(msg){
+    preencherAviso($('lnRascunhoErro'), msg ? [msg] : [], 'ln-aviso');
+  }
+
+  function mostrarInfoRascunho(texto, nomeArquivo, urlBlob){
+    const info = $('lnRascunhoInfo');
+    if(!info) return;
+    limparNo(info);
+    if(!urlBlob) revogarBlob('rascunho');
+    info.appendChild(document.createTextNode(texto));
+    if(nomeArquivo && urlBlob){
+      info.appendChild(document.createTextNode(' '));
+      info.appendChild(criar('a', {
+        className: 'ln-link-dl',
+        href: urlBlob,
+        download: nomeArquivo,
+        'data-senna-off': 'true',
+        rel: 'noopener'
+      }, 'Clique aqui se o download não iniciou'));
+      info.appendChild(document.createTextNode('.'));
+    }
+  }
+
   function mostrarStatus(nomeArquivo, urlBlob){
     const box = $('lnPdfStatus');
     limparNo(box);
     if(!nomeArquivo){
-      revogarBlobAtivo();
+      revogarBlob('pdf');
       box.className = 'ln-status no-print';
       return;
     }
@@ -1504,11 +1592,12 @@
       : ('Lancamento_de_Notas_' + etapaSlug + '_TJPR.pdf');
   }
 
-  function baixarArquivo(nome, bytes, tipo){
-    revogarBlobAtivo();
-    const blob = new Blob([bytes], { type: tipo });
+  function baixarArquivo(nome, dados, tipo, chaveBlob){
+    const chave = chaveBlob || 'pdf';
+    revogarBlob(chave);
+    const blob = new Blob([dados], { type: tipo });
     const url = URL.createObjectURL(blob);
-    urlBlobAtiva = url;
+    blobsAtivos[chave] = url;
     const a = document.createElement('a');
     a.href = url;
     a.download = nome;
@@ -1520,6 +1609,190 @@
     a.click();
     alvo.removeChild(a);
     return url;
+  }
+
+  /* ---------------- Rascunho local (localStorage) e arquivo .json ----------------
+     Segue o padrão das ferramentas do portal: chave tjpr_lancanota_v1 e pacote
+     { ferramenta: 'lancanota', versao: 1, ... }. Nenhum dado sai do computador. */
+
+  const CHAVE_LOCAL = 'tjpr_lancanota_v1';
+  const ETAPAS_VALIDAS = ['Prova escrita', 'Entrevista'];
+  const MSG_RASCUNHO_PADRAO = 'Rascunho: o preenchimento é salvo automaticamente neste navegador.';
+  let timerRascunho = null;
+
+  function temDadosNoEstado(st){
+    const s = st || estado;
+    return Boolean(
+      String(s.unidade || '').trim()
+      || String(s.sei || '').trim()
+      || String(s.etapa || '').trim()
+      || String(s.responsavel || '').trim()
+      || (Array.isArray(s.candidatos) && s.candidatos.some(c => String(c && c.nome || '').trim() || String(c && c.nota || '').trim()))
+    );
+  }
+
+  function pacoteAtual(){
+    return {
+      ferramenta: 'lancanota',
+      versao: 1,
+      salvoEm: new Date().toISOString(),
+      unidade: estado.unidade,
+      sei: estado.sei,
+      etapa: estado.etapa,
+      responsavel: estado.responsavel,
+      candidatos: estado.candidatos.map(c => ({ nome: c.nome, nota: c.nota }))
+    };
+  }
+
+  function formatarDataHoraIso(iso){
+    if(!iso) return '';
+    const d = new Date(iso);
+    if(Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function gravarRascunhoLocal(){
+    clearTimeout(timerRascunho);
+    timerRascunho = null;
+    try{
+      if(!temDadosNoEstado()){
+        localStorage.removeItem(CHAVE_LOCAL);
+        mostrarInfoRascunho(MSG_RASCUNHO_PADRAO);
+        return;
+      }
+      const pkt = pacoteAtual();
+      localStorage.setItem(CHAVE_LOCAL, JSON.stringify(pkt));
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      mostrarInfoRascunho('Rascunho salvo automaticamente neste navegador às ' + hora + '.');
+    } catch(_){
+      mostrarInfoRascunho('Salvamento automático indisponível neste navegador — use "Salvar rascunho (.json)" para guardar seu trabalho.');
+    }
+  }
+
+  function agendarRascunhoLocal(){
+    clearTimeout(timerRascunho);
+    timerRascunho = setTimeout(gravarRascunhoLocal, 450);
+  }
+
+  function limparRascunhoLocal(){
+    clearTimeout(timerRascunho);
+    timerRascunho = null;
+    try{ localStorage.removeItem(CHAVE_LOCAL); } catch(_){}
+    mostrarInfoRascunho(MSG_RASCUNHO_PADRAO);
+  }
+
+  function aplicarPacote(pkt){
+    if(!pkt || typeof pkt !== 'object' || pkt.ferramenta !== 'lancanota'){
+      return { ok: false, erro: 'O arquivo selecionado não é um rascunho desta ferramenta.' };
+    }
+    const avisos = [];
+    const etapaBruta = String(pkt.etapa || '').trim();
+    let etapaOk = '';
+    if(etapaBruta){
+      if(ETAPAS_VALIDAS.indexOf(etapaBruta) !== -1) etapaOk = etapaBruta;
+      else avisos.push('A etapa "' + etapaBruta + '" do rascunho não foi reconhecida — selecione novamente no Passo 1.');
+    }
+
+    const listaBruta = Array.isArray(pkt.candidatos) ? pkt.candidatos : [];
+    const cands = listaBruta
+      .filter(c => c && typeof c === 'object')
+      .map(c => ({ nome: String(c.nome == null ? '' : c.nome), nota: String(c.nota == null ? '' : c.nota) }));
+
+    estado.unidade = String(pkt.unidade == null ? '' : pkt.unidade);
+    estado.sei = mascaraSei(String(pkt.sei == null ? '' : pkt.sei));
+    estado.etapa = etapaOk;
+    estado.responsavel = String(pkt.responsavel == null ? '' : pkt.responsavel);
+    estado.candidatos = cands.length ? cands : [{ nome: '', nota: '' }];
+
+    $('lnUnidade').value = estado.unidade;
+    $('lnSei').value = estado.sei;
+    $('lnEtapa').value = estado.etapa;
+    $('lnResponsavel').value = estado.responsavel;
+    document.querySelectorAll('.campo-erro').forEach(el => el.classList.remove('campo-erro'));
+
+    mostrarAviso(avisos);
+    mostrarStatus('');
+    renderTabela();
+    return { ok: true, avisos };
+  }
+
+  function carregarRascunhoLocal(){
+    try{
+      const bruto = localStorage.getItem(CHAVE_LOCAL);
+      if(!bruto) return false;
+      const pkt = JSON.parse(bruto);
+      if(!pkt || pkt.ferramenta !== 'lancanota' || !temDadosNoEstado(pkt)) return false;
+      const res = aplicarPacote(pkt);
+      if(!res.ok) return false;
+      const quando = formatarDataHoraIso(pkt.salvoEm);
+      mostrarInfoRascunho(
+        quando
+          ? ('Rascunho recuperado automaticamente deste navegador (salvo em ' + quando + ').')
+          : 'Rascunho recuperado automaticamente deste navegador.'
+      );
+      return true;
+    } catch(_){
+      return false;
+    }
+  }
+
+  function nomeArquivoRascunho(st){
+    const s = st || estado;
+    const seiLimpo = String(s.sei || '').replace(/\D/g, '');
+    const etapaSlug = s.etapa === 'Entrevista' ? '_Entrevista' : (s.etapa === 'Prova escrita' ? '_Prova_Escrita' : '');
+    return seiLimpo
+      ? ('Notas_SEI_' + seiLimpo + etapaSlug + '_rascunho.json')
+      : ('Lancamento_de_Notas' + etapaSlug + '_rascunho.json');
+  }
+
+  function baixarRascunho(){
+    mostrarErroRascunho('');
+    if(!temDadosNoEstado()){
+      mostrarErroRascunho('Preencha ao menos um dado antes de salvar um rascunho.');
+      return;
+    }
+    try{
+      const nome = nomeArquivoRascunho(estado);
+      const conteudo = JSON.stringify(pacoteAtual(), null, 2);
+      const urlBlob = baixarArquivo(nome, conteudo, 'application/json;charset=utf-8', 'rascunho');
+      gravarRascunhoLocal();
+      mostrarInfoRascunho('Rascunho salvo em ' + nome + '.', nome, urlBlob);
+    } catch(err){
+      mostrarErroRascunho('Não foi possível salvar o rascunho (' + (err && err.message ? err.message : 'erro inesperado') + ').');
+    }
+  }
+
+  function abrirRascunho(file){
+    mostrarErroRascunho('');
+    if(!file) return;
+    const leitor = new FileReader();
+    leitor.onload = () => {
+      let pkt;
+      try{
+        pkt = JSON.parse(String(leitor.result || ''));
+      } catch(_){
+        mostrarErroRascunho('Não foi possível ler o arquivo "' + file.name + '" — verifique se é um arquivo .json válido.');
+        return;
+      }
+      if(!pkt || pkt.ferramenta !== 'lancanota'){
+        mostrarErroRascunho('O arquivo "' + file.name + '" não é um rascunho desta ferramenta.');
+        return;
+      }
+      if(temDadosNoEstado() && !confirm('Substituir os dados preenchidos atualmente pelo rascunho "' + file.name + '"?')){
+        return;
+      }
+      const res = aplicarPacote(pkt);
+      if(!res.ok){
+        mostrarErroRascunho(res.erro);
+        return;
+      }
+      gravarRascunhoLocal();
+      mostrarInfoRascunho('Rascunho carregado de ' + file.name + '.');
+    };
+    leitor.onerror = () => {
+      mostrarErroRascunho('Falha ao ler o arquivo "' + file.name + '".');
+    };
+    leitor.readAsText(file, 'UTF-8');
   }
 
   function baixarPdf(){
@@ -1539,11 +1812,12 @@
       .map(c => ({ nome: c.nome.trim(), nota: fmtNota(paraNumero(c.nota)) }));
     estado.candidatos = ordenarAlfabeticamente(preenchidos);
     renderTabela();
+    gravarRascunhoLocal();
 
     try{
       const nomeArquivo = nomeArquivoPdf(estado);
       const bytes = construirPdf(estado);
-      const urlBlob = baixarArquivo(nomeArquivo, bytes, 'application/pdf');
+      const urlBlob = baixarArquivo(nomeArquivo, bytes, 'application/pdf', 'pdf');
       mostrarStatus(nomeArquivo, urlBlob);
     } catch(err){
       console.error('Falha ao gerar o PDF:', err);
@@ -1562,7 +1836,9 @@
     e.target.classList.remove('campo-erro');
     if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
+    mostrarErroRascunho('');
     renderPrevia();
+    agendarRascunhoLocal();
   });
 
   $('lnSei').addEventListener('input', e => {
@@ -1571,7 +1847,9 @@
     e.target.classList.remove('campo-erro');
     if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
+    mostrarErroRascunho('');
     renderPrevia();
+    agendarRascunhoLocal();
   });
 
   $('lnEtapa').addEventListener('change', e => {
@@ -1579,7 +1857,9 @@
     e.target.classList.remove('campo-erro');
     if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
+    mostrarErroRascunho('');
     renderPrevia();
+    agendarRascunhoLocal();
   });
 
   $('lnResponsavel').addEventListener('input', e => {
@@ -1587,7 +1867,9 @@
     e.target.classList.remove('campo-erro');
     if(!document.querySelector('.campo-erro')) mostrarAviso([]);
     mostrarStatus('');
+    mostrarErroRascunho('');
     renderPrevia();
+    agendarRascunhoLocal();
   });
 
   /* Eventos delegados da tabela de candidatos */
@@ -1598,8 +1880,10 @@
     if(e.target.classList.contains('in-nota')) estado.candidatos[idx].nota = e.target.value;
     e.target.classList.remove('campo-erro');
     mostrarStatus('');
+    mostrarErroRascunho('');
     atualizarContagem();
     renderPrevia();
+    agendarRascunhoLocal();
   });
 
   $('lnCorpo').addEventListener('blur', e => {
@@ -1615,6 +1899,7 @@
       e.target.classList.remove('campo-erro');
       if(!document.querySelector('.campo-erro')) mostrarAviso([]);
       renderPrevia();
+      agendarRascunhoLocal();
     } else {
       e.target.classList.add('campo-erro');
       mostrarAviso(['Nota "' + bruto + '" na linha ' + (idx + 1) + ' não é válida — informe um valor entre 0 e 10.']);
@@ -1650,6 +1935,7 @@
     }
     mostrarStatus('');
     renderTabela();
+    agendarRascunhoLocal();
   });
 
   /* Botões de ação */
@@ -1667,9 +1953,7 @@
   });
 
   $('lnBtnLimpar').addEventListener('click', () => {
-    const temDados = estado.unidade.trim() || estado.sei.trim() || estado.etapa.trim()
-      || estado.responsavel.trim() || estado.candidatos.some(c => c.nome.trim() || c.nota.trim());
-    if(temDados && !confirm('Limpar todos os dados e candidatos preenchidos?')) return;
+    if(temDadosNoEstado() && !confirm('Limpar todos os dados, candidatos e o rascunho salvo neste navegador?')) return;
     estado.unidade = '';
     estado.sei = '';
     estado.etapa = '';
@@ -1682,18 +1966,38 @@
     $('lnQtdLinhas').value = '1';
     mostrarAviso([]);
     mostrarStatus('');
+    mostrarErroRascunho('');
+    limparRascunhoLocal();
     renderTabela();
+  });
+
+  $('lnBtnRascunhoSalvar').addEventListener('click', baixarRascunho);
+
+  const inRascunho = $('lnRascunhoArquivo');
+  $('lnBtnRascunhoAbrir').addEventListener('click', () => {
+    mostrarErroRascunho('');
+    inRascunho.click();
+  });
+  inRascunho.addEventListener('change', () => {
+    const arq = inRascunho.files && inRascunho.files[0];
+    inRascunho.value = '';
+    if(arq) abrirRascunho(arq);
   });
 
   $('lnBtnPdf').addEventListener('click', baixarPdf);
 
   mostrarAviso([]);
   mostrarStatus('');
-  renderTabela();
+  mostrarErroRascunho('');
+  if(!carregarRascunhoLocal()){
+    mostrarInfoRascunho(MSG_RASCUNHO_PADRAO);
+    renderTabela();
+  }
 
   /* Funções puras expostas para depuração/testes */
   window.LancaNota = {
-    construirPdf, nomeArquivoPdf, paraNumero, mascaraSei, ordenarAlfabeticamente,
+    construirPdf, nomeArquivoPdf, nomeArquivoRascunho, pacoteAtual, aplicarPacote,
+    paraNumero, mascaraSei, ordenarAlfabeticamente,
     pdfLarguraTexto, pdfQuebrarTexto, pdfEscaparTexto
   };
 })();
