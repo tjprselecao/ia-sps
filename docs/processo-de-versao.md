@@ -94,8 +94,8 @@ git push origin main
 git checkout Instructo-IA
 ```
 
-- Situação em 2026-12-10 (v3.32.1): a `main` está na v3.27 e tem um commit próprio, a v3.27 enviada por upload direto também na `main`. O conteúdo é o mesmo da v3.27 da `Instructo-IA`, mas, por ter subido duas vezes, o primeiro merge dá conflito em `changelog.js`, `ferramentas.js`, `edital_logic.js`, `docs/catalogo-ferramentas.md` e `docs/dominio.md`. Resolva todos ficando com a versão da `Instructo-IA`: nada se perde.
-- Para não repetir o conflito, nunca publique direto na `main`.
+- Último merge: v3.32.2, em 2026-12-10. Ele resolveu o conflito antigo da v3.27, que tinha sido enviada duas vezes (uma direto na `main`). A `main` ficou idêntica à `Instructo-IA`, e os próximos merges devem passar sem conflito.
+- Para não criar conflito, nunca publique direto na `main`. Se aparecer um, confira antes de resolver se o lado da `main` tem algo que falta na `Instructo-IA`.
 
 ## Plano B: upload pelo site do GitHub
 

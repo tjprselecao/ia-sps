@@ -16,6 +16,8 @@
    em diante são escritas à mão, junto com o commit da versão. */
 
 const CHANGELOG = [
+  { v:"3.32.3", data:"2026-12-10", titulo:"Portal: versões anteriores reunidas na branch principal do repositório",
+    itens:["Nada muda no uso das ferramentas. A cópia principal do repositório foi atualizada com todas as versões publicadas até aqui, e a documentação de manutenção registra isso."] },
   { v:"3.32.2", data:"2026-12-10", titulo:"Portal: publicação pelo Git e documentação de manutenção atualizada",
     itens:["Nada muda no uso das ferramentas. As atualizações do portal passam a ser publicadas pelo Git, e não mais por envio manual de arquivos, o que evita que uma correção anunciada fique de fora, como aconteceu com a 3.25.3."] },
   { v:"3.32.1", data:"2026-12-10", titulo:"Ponto 14: caixa de rascunho começa recolhida, como previsto na 3.25.3",
