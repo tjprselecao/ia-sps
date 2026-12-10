@@ -54,14 +54,15 @@
 │   └── vagas_estado.sql
 ├── deprecados/                  Arquivos tirados de uso (não referenciar). Ver LEIAME.md
 │
-├── AGENTS.md  .claude/  docs/   Instruções e documentação para IA e pessoas
+├── AGENTS.md  GEMINI.md  docs/  Instruções e documentação para IA e pessoas
+├── .gitignore                   Bloqueia dados reais (PDF, planilhas, CSV, Recursos/old/)
 └── README.md
 ```
 
 ## Ciclo de vida de uma página
 
 1. O HTML traz só os "buracos" `#institutional-placeholder`, `#menu-placeholder` e `#header-title`, o `<main>` com os passos da ferramenta e o rodapé.
-2. Os scripts carregam nesta ordem: bibliotecas → `core.js` → dados → `<nome>_logic.js` → `ferramentas.js` → `changelog.js` → `layout.js` (ver [`.claude/rules/paginas-html.md`](../.claude/rules/paginas-html.md)).
+2. Os scripts carregam nesta ordem: bibliotecas → `core.js` → dados → `<nome>_logic.js` → `ferramentas.js` → `changelog.js` → `layout.js` (ver [`paginas-html.md`](paginas-html.md) § 2).
 3. No `DOMContentLoaded`, o `layout.js`:
    0. troca `#institutional-placeholder` pelo cabeçalho institucional (`institutionalHtml`): "TJPR" em texto, Tribunal, Secretaria, a sigla `SG-SGP-CDHO-DSERFTA` com balão do nome por extenso (`DSERFTA_EXTENSO`) e o botão da versão;
    1. troca `#menu-placeholder` pelo menu (`navHtml`). Cada seção vira um item com submenu, e uma seção com uma única ferramenta vira link direto;
@@ -151,7 +152,7 @@ O comentário do topo de `core.css` ("100% offline") é anterior a essas exceç�
 ## Hospedagem
 
 - O portal é servido pelo **GitHub Pages**, a partir de um repositório **público**: tudo o que está no repositório é legível por qualquer pessoa.
-- **Sem `.nojekyll`:** o Pages processa o site com o Jekyll. Pastas que começam com ponto (`.claude/`) não são publicadas, e os `.md` são convertidos em páginas.
+- **Sem `.nojekyll`:** o Pages processa o site com o Jekyll. Pastas e arquivos que começam com ponto (como `.gitignore`) não são publicados, e os `.md` são convertidos em páginas.
 - **Cuidado com o Liquid nos `.md`:**
   - não escrever a sequência chave + porcentagem, porque um erro de tag derruba a publicação;
   - evitar chaves duplas, porque o texto entre elas some na versão publicada.
