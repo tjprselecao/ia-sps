@@ -28,6 +28,7 @@ Esta pasta é a **memória do projeto**. O portal é mantido com apoio de IA, a 
 | **Mexer no visual ou criar componente** | `identidade-visual.md` → `componentes-ui.md` → `paginas-html.md` |
 | **Mexer em Fluxo, Vagas ou Resultado Final (nuvem)** | `nuvem-supabase.md` → ficha da ferramenta |
 | **Levar utilitários duplicados para o `core.js`** | `core-api.md` § Implementações de referência → `backlog-tecnico.md` → `estilo-de-codigo.md` |
+| **Mexer numa página de `ferramentas-site/`** | `../ferramentas-site/LEIAME.md` (fora do portal e do versionamento) |
 | **Publicar uma versão** | `processo-de-versao.md` |
 | **Revisar antes de entregar** | `revisao.md` § 1 |
 

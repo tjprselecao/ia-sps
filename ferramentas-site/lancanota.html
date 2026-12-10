@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lançamento de Notas — TJPR</title>
+<style>
+  :root{
+    /* Cores oficiais do Manual de Marca do TJPR */
+    --navy: #002a3a;
+    --navy-light: #0d4658;
+    --teal: #008c95;
+    --coral: #eb553b;
+
+    /* Neutros do portal */
+    --paper: #eef1f2;
+    --ink: #14232a;
+    --ink-soft: #4d5e64;
+    --line: #c7d2d5;
+    --white: #ffffff;
+  }
+
+  *{ box-sizing:border-box; }
+
+  button, input{
+    font-family:'Barlow', system-ui, sans-serif;
+    margin:0;
+  }
+
+  body{
+    margin:0;
+    padding:16px 20px 28px;
+    background:var(--white);
+    color:var(--ink);
+    font-family:'Barlow', system-ui, sans-serif;
+  }
+
+  .step{ margin-bottom:28px; }
+  .step-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+  }
+  .step-num{
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-weight:700;
+    font-size:15px;
+    color:var(--white);
+    background:var(--navy);
+    width:26px; height:26px;
+    border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .step-title{
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-size:18px;
+    font-weight:700;
+    color:var(--navy);
+    margin:0;
+  }
+  .step-desc{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    margin:0 0 14px 36px;
+    line-height:1.5;
+  }
+  .step-body{ margin-left:36px; }
+
+  /* Campos básicos: um item por linha */
+  .campos-lista{
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    max-width:680px;
+  }
+  .campo{
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    font-size:13px;
+    font-weight:600;
+    color:var(--ink);
+  }
+  .campo input{
+    width:100%;
+    padding:9px 11px;
+    border:1px solid var(--line);
+    background:#fffdf7;
+    color:var(--ink);
+    font-size:13.5px;
+  }
+  .campo input.campo-sei{ max-width:290px; }
+  .campo input:focus,
+  .tab-notas input:focus,
+  .qtd-input:focus{
+    outline:2px solid var(--teal);
+    outline-offset:0;
+    border-color:var(--teal);
+  }
+  .campo small{
+    font-weight:400;
+    font-size:11.5px;
+    color:var(--ink-soft);
+  }
+  .obrig{
+    margin-left:6px;
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--coral);
+  }
+  .campo-erro{
+    border-color:var(--coral) !important;
+    background:#fdeeeb !important;
+  }
+
+  /* Tabela editável de candidatos */
+  .tab-notas{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+  }
+  .tab-notas th, .tab-notas td{
+    border:1px solid var(--line);
+    padding:6px 8px;
+    vertical-align:middle;
+  }
+  .tab-notas th{
+    background:var(--paper);
+    color:var(--ink-soft);
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.04em;
+    text-transform:uppercase;
+    text-align:left;
+  }
+  .tab-notas .col-ord{ width:56px; text-align:center; font-weight:700; color:var(--ink-soft); }
+  .tab-notas .col-nota{ width:120px; text-align:center; }
+  .tab-notas .col-acao{ width:48px; text-align:center; }
+  .tab-notas input{
+    width:100%;
+    padding:7px 9px;
+    border:1px solid var(--line);
+    background:#fffdf7;
+    color:var(--ink);
+    font-size:13.5px;
+  }
+  .tab-notas .in-nota{
+    text-align:center;
+    font-family:'IBM Plex Mono', 'Consolas', monospace;
+  }
+  .btn-rem{
+    border:1px solid var(--line);
+    background:var(--white);
+    color:var(--ink-soft);
+    width:30px; height:30px;
+    cursor:pointer;
+    font-size:14px;
+    line-height:1;
+  }
+  .btn-rem:hover{
+    border-color:var(--coral);
+    color:var(--coral);
+    background:#fdeeeb;
+  }
+
+  /* Ações e grupo para adicionar várias linhas */
+  .acoes{
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+    margin-top:12px;
+  }
+  .add-grupo{
+    display:inline-flex;
+    align-items:stretch;
+  }
+  .qtd-input{
+    width:64px;
+    padding:7px 8px;
+    border:1px solid var(--line);
+    border-right:none;
+    background:#fffdf7;
+    color:var(--ink);
+    font-family:'IBM Plex Mono', 'Consolas', monospace;
+    font-size:13px;
+    text-align:center;
+  }
+  .btn-sec{
+    padding:8px 13px;
+    border:1px solid var(--line);
+    background:var(--white);
+    color:var(--navy);
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-size:13.5px;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .btn-sec:hover{
+    border-color:var(--teal);
+    color:var(--teal);
+    background:#e9f5f6;
+  }
+  .btn-pri{
+    padding:11px 22px;
+    border:none;
+    background:var(--navy);
+    color:var(--white);
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-size:15px;
+    font-weight:700;
+    letter-spacing:0.03em;
+    cursor:pointer;
+  }
+  .btn-pri:hover{ background:var(--navy-light); }
+  .btn-pri:focus-visible, .btn-sec:focus-visible, .btn-rem:focus-visible{
+    outline:2px solid var(--teal);
+    outline-offset:2px;
+  }
+  .contagem{
+    margin-left:auto;
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+
+  /* Avisos */
+  .aviso{
+    display:none;
+    margin:14px 0 0;
+    padding:11px 14px;
+    border:1px solid #f7bbb1;
+    border-left:4px solid var(--coral);
+    background:#fdeeeb;
+    color:var(--ink);
+    font-size:13px;
+    line-height:1.5;
+  }
+  .aviso.visivel{ display:block; }
+  .aviso ul{ margin:6px 0 0; padding-left:18px; }
+
+  /* Prévia da folha que será salva em PDF */
+  .folha-moldura{
+    margin-top:16px;
+    border:1px solid var(--line);
+    background:var(--white);
+    padding:34px 40px;
+  }
+  .folha-pdf{
+    font-family:Calibri, "Carlito", Arial, sans-serif;
+    font-size:11pt;
+    line-height:1.35;
+    color:#000000;
+  }
+  .folha-logo{
+    text-align:center;
+    margin:0 0 8pt;
+  }
+  .folha-logo img{
+    width:110pt;
+    height:65pt;
+  }
+  .folha-cab{
+    text-align:center;
+    font-weight:bold;
+    margin:0;
+  }
+  .folha-cab-tribunal{ margin-bottom:14pt; }
+  .folha-cab-ultimo{ margin-bottom:20pt; }
+  .folha-tabela{
+    width:100%;
+    border-collapse:collapse;
+    margin:0;
+    font-family:Calibri, "Carlito", Arial, sans-serif;
+    font-size:11pt;
+    color:#000000;
+  }
+  .folha-tabela th, .folha-tabela td{
+    border:1pt solid #000000;
+    padding:4pt 6pt;
+    vertical-align:top;
+  }
+  .folha-tabela th{
+    background:#eeeeee;
+    font-weight:bold;
+    text-align:center;
+  }
+  .folha-tabela td.c{ text-align:center; white-space:nowrap; }
+  .folha-tabela td.n{ word-break:break-word; }
+  .folha-vazio{
+    text-align:center;
+    color:#526a74;
+    font-style:italic;
+  }
+  .folha-rodape{
+    margin:16pt 0 0;
+    text-align:right;
+    font-size:8.5pt;
+    color:#444444;
+  }
+
+  @media (max-width:720px){
+    body{ padding:12px 12px 24px; }
+    .step-desc, .step-body{ margin-left:0; }
+    .folha-moldura{ padding:20px 16px; }
+    .contagem{ margin-left:0; width:100%; }
+  }
+
+  /* Impressão / Salvar como PDF: exibe apenas a folha oficial em A4 */
+  @page{
+    size:A4;
+    margin:2.5cm 2cm;
+  }
+  @media print{
+    *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body{ background:#ffffff; padding:0; }
+    .no-print{ display:none !important; }
+    .step{ margin:0; }
+    .step-body{ margin:0; }
+    .folha-moldura{ margin:0; border:none; padding:0; }
+    .folha-tabela tr{ break-inside:avoid; page-break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Passo 1: identificação da unidade, do SEI e do responsável (um por linha) -->
+  <section class="step no-print">
+    <div class="step-head">
+      <span class="step-num">1</span>
+      <h2 class="step-title">Dados do processo</h2>
+    </div>
+    <p class="step-desc">Preencha cada campo abaixo antes de lançar as notas.</p>
+    <div class="step-body">
+      <div class="campos-lista">
+        <label class="campo">
+          <span>Nome da unidade<span class="obrig">obrigatório</span></span>
+          <input type="text" id="lnUnidade" placeholder="Ex.: Gabinete do Juízo da 1ª Vara Cível da Comarca de Curitiba" autocomplete="off">
+          <small>Sai em letras maiúsculas no cabeçalho do PDF.</small>
+        </label>
+
+        <label class="campo">
+          <span>Número do SEI<span class="obrig">obrigatório</span></span>
+          <input type="text" id="lnSei" class="campo-sei" placeholder="0000000-00.0000.8.16.0000" inputmode="numeric" autocomplete="off">
+          <small>Formatação automática ao digitar os números.</small>
+        </label>
+
+        <label class="campo">
+          <span>Nome do responsável pelo preenchimento<span class="obrig">obrigatório</span></span>
+          <input type="text" id="lnResponsavel" placeholder="Ex.: Fulano de Tal" autocomplete="off">
+          <small>Sai no rodapé do PDF junto com a data e o horário de geração.</small>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Passo 2: lista de candidatos e notas -->
+  <section class="step no-print">
+    <div class="step-head">
+      <span class="step-num">2</span>
+      <h2 class="step-title">Candidatos e notas</h2>
+    </div>
+    <p class="step-desc">Informe o nome e a nota de cada candidato (0 a 10). Digitação rápida: <strong>33</strong> vira <strong>3,30</strong>, <strong>90</strong> vira <strong>9,00</strong>, <strong>725</strong> vira <strong>7,25</strong> e <strong>10</strong> vira <strong>10,00</strong>. Pressione <strong>Enter</strong> na nota da última linha para criar uma nova linha.</p>
+    <div class="step-body">
+      <table class="tab-notas">
+        <thead>
+          <tr>
+            <th class="col-ord">Linha</th>
+            <th>Nome do candidato</th>
+            <th class="col-nota">Nota</th>
+            <th class="col-acao" aria-label="Remover"></th>
+          </tr>
+        </thead>
+        <tbody id="lnCorpo"></tbody>
+      </table>
+      <div class="acoes">
+        <div class="add-grupo">
+          <input type="number" id="lnQtdLinhas" class="qtd-input" value="1" min="1" max="200" aria-label="Quantidade de linhas a adicionar" title="Quantidade de linhas a adicionar">
+          <button type="button" class="btn-sec" id="lnBtnAdd">+ Adicionar linha(s)</button>
+        </div>
+        <button type="button" class="btn-sec" id="lnBtnLimpar">Limpar tudo</button>
+        <span class="contagem" id="lnContagem"></span>
+      </div>
+      <div id="lnAviso" class="aviso" role="alert"></div>
+    </div>
+  </section>
+
+  <!-- Passo 3: prévia fiel e salvamento em PDF -->
+  <section class="step">
+    <div class="step-head no-print">
+      <span class="step-num">3</span>
+      <h2 class="step-title">Prévia e salvamento em PDF</h2>
+    </div>
+    <p class="step-desc no-print">Os candidatos são organizados <strong>automaticamente em ordem alfabética</strong> no documento. Confira abaixo e clique em <strong>Salvar como PDF</strong>.</p>
+    <div class="step-body">
+      <div class="acoes no-print" style="margin-top:0;">
+        <button type="button" class="btn-pri" id="lnBtnPdf">Salvar como PDF</button>
+      </div>
+      <div class="folha-moldura">
+        <article id="lnFolha" class="folha-pdf" aria-label="Prévia do documento para PDF"></article>
+      </div>
+    </div>
+  </section>
+
+<script>
+(function(){
+  'use strict';
+
+  /* Logotipo oficial horizontal do TJPR (208 x 123 px, JPEG base64 — mesma fonte do portal) */
+  const LOGO_TJPR = 'data:image/jpeg;base64,'
+    + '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';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  function mascaraSei(v){
+    const d = String(v == null ? '' : v).replace(/\D/g, '').slice(0, 20);
+    let out = d.slice(0, 7);
+    if(d.length > 7)  out += '-' + d.slice(7, 9);
+    if(d.length > 9)  out += '.' + d.slice(9, 13);
+    if(d.length > 13) out += '.' + d.slice(13, 14);
+    if(d.length > 14) out += '.' + d.slice(14, 16);
+    if(d.length > 16) out += '.' + d.slice(16, 20);
+    return out;
+  }
+
+  /* Digitação rápida (mesma regra dos geradores do portal):
+     "10" -> 10,00; "33" -> 3,30; "90" -> 9,00; "725" -> 7,25; "1000" -> 10,00 */
+  function paraNumero(txt){
+    const bruto = String(txt == null ? '' : txt).trim();
+    if(!bruto) return null;
+    if(bruto === '10') return 10;
+    if(/^\d{2,}$/.test(bruto)){
+      const inteiro = bruto.length === 2 ? bruto.slice(0, 1) : bruto.slice(0, bruto.length - 2);
+      const decimal = bruto.length === 2 ? bruto.slice(1) + '0' : bruto.slice(-2);
+      const n = Number(inteiro + '.' + decimal);
+      return Number.isFinite(n) ? n : null;
+    }
+    if(!/^-?\d+(?:[.,]\d+)?$/.test(bruto)) return null;
+    const n = Number(bruto.replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function fmtNota(n){
+    return n.toFixed(2).replace('.', ',');
+  }
+
+  function ordenarAlfabeticamente(lista){
+    return lista.slice().sort((a, b) =>
+      a.nome.trim().localeCompare(b.nome.trim(), 'pt-BR', { sensitivity: 'base' })
+    );
+  }
+
+  const estado = {
+    unidade: '',
+    sei: '',
+    responsavel: '',
+    candidatos: [{ nome: '', nota: '' }]
+  };
+
+  function mostrarAviso(mensagens){
+    const box = $('lnAviso');
+    if(!mensagens || !mensagens.length){
+      box.className = 'aviso';
+      box.innerHTML = '';
+      return;
+    }
+    box.className = 'aviso visivel';
+    box.innerHTML = mensagens.length === 1
+      ? esc(mensagens[0])
+      : '<strong>Confira antes de salvar o PDF:</strong><ul>'
+        + mensagens.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>';
+  }
+
+  function renderTabela(){
+    const tbody = $('lnCorpo');
+    tbody.innerHTML = estado.candidatos.map((c, i) =>
+      '<tr>'
+      + '<td class="col-ord">' + (i + 1) + '</td>'
+      + '<td><input type="text" class="in-nome" data-i="' + i + '" value="' + esc(c.nome) + '" placeholder="Nome completo do candidato" autocomplete="off"></td>'
+      + '<td class="col-nota"><input type="text" class="in-nota" data-i="' + i + '" value="' + esc(c.nota) + '" placeholder="0,00" inputmode="decimal" autocomplete="off"></td>'
+      + '<td class="col-acao"><button type="button" class="btn-rem" data-rem="' + i + '" title="Remover linha" aria-label="Remover linha ' + (i + 1) + '">✕</button></td>'
+      + '</tr>'
+    ).join('');
+    atualizarContagem();
+    renderPrevia();
+  }
+
+  function atualizarContagem(){
+    const preenchidos = estado.candidatos.filter(c => c.nome.trim() || c.nota.trim()).length;
+    $('lnContagem').textContent = preenchidos === 1 ? '1 candidato informado' : preenchidos + ' candidatos informados';
+  }
+
+  function renderPrevia(){
+    const unidade = estado.unidade.trim();
+    const sei = estado.sei.trim();
+    const responsavel = estado.responsavel.trim();
+    const preenchidos = estado.candidatos.filter(c => c.nome.trim() || c.nota.trim());
+    const ordenados = ordenarAlfabeticamente(preenchidos);
+
+    let h = '<p class="folha-logo"><img src="' + LOGO_TJPR + '" alt="Tribunal de Justiça do Estado do Paraná"></p>';
+    h += '<p class="folha-cab folha-cab-tribunal">TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ</p>';
+    h += '<p class="folha-cab">LANÇAMENTO DE NOTAS</p>';
+    h += '<p class="folha-cab">SEI!TJPR N° ' + esc(sei || '________________________') + '</p>';
+    h += '<p class="folha-cab folha-cab-ultimo">' + esc(unidade ? unidade.toUpperCase() : 'UNIDADE NÃO INFORMADA') + '</p>';
+
+    h += '<table class="folha-tabela" border="1" cellspacing="0">'
+      + '<thead><tr><th style="width:58pt;">ORDEM</th><th>NOME</th><th style="width:76pt;">NOTA</th></tr></thead><tbody>';
+
+    if(!ordenados.length){
+      h += '<tr><td colspan="3" class="folha-vazio">Preencha ao menos um candidato no Passo 2.</td></tr>';
+    } else {
+      ordenados.forEach((c, idx) => {
+        const n = paraNumero(c.nota);
+        const notaTxt = (n !== null && n >= 0 && n <= 10) ? fmtNota(n) : c.nota.trim();
+        h += '<tr>'
+          + '<td class="c">' + (idx + 1) + '</td>'
+          + '<td class="n">' + esc(c.nome.trim().toUpperCase()) + '</td>'
+          + '<td class="c">' + esc(notaTxt) + '</td>'
+          + '</tr>';
+      });
+    }
+    h += '</tbody></table>';
+
+    const agora = new Date();
+    h += '<p class="folha-rodape">Notas informadas por '
+      + esc(responsavel || '________________________')
+      + ', em ' + agora.toLocaleDateString('pt-BR') + ' às '
+      + agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.</p>';
+
+    $('lnFolha').innerHTML = h;
+  }
+
+  function adicionarLinhas(quantidade, focar){
+    const inicio = estado.candidatos.length;
+    for(let k = 0; k < quantidade; k++){
+      estado.candidatos.push({ nome: '', nota: '' });
+    }
+    renderTabela();
+    if(focar){
+      const alvo = $('lnCorpo').querySelector('.in-nome[data-i="' + inicio + '"]');
+      if(alvo) alvo.focus();
+    }
+  }
+
+  function validar(){
+    const erros = [];
+    document.querySelectorAll('.campo-erro').forEach(el => el.classList.remove('campo-erro'));
+
+    if(!estado.unidade.trim()){
+      erros.push('Informe o nome da unidade (Passo 1).');
+      $('lnUnidade').classList.add('campo-erro');
+    }
+    if(!estado.sei.trim()){
+      erros.push('Informe o número do SEI (Passo 1).');
+      $('lnSei').classList.add('campo-erro');
+    }
+    if(!estado.responsavel.trim()){
+      erros.push('Informe o nome do responsável pelo preenchimento (Passo 1).');
+      $('lnResponsavel').classList.add('campo-erro');
+    }
+
+    const preenchidos = [];
+    estado.candidatos.forEach((c, i) => {
+      const nome = c.nome.trim();
+      const nota = c.nota.trim();
+      if(!nome && !nota) return;
+      preenchidos.push(c);
+
+      const inNome = $('lnCorpo').querySelector('.in-nome[data-i="' + i + '"]');
+      const inNota = $('lnCorpo').querySelector('.in-nota[data-i="' + i + '"]');
+
+      if(!nome){
+        erros.push('Linha ' + (i + 1) + ': falta o nome do candidato.');
+        if(inNome) inNome.classList.add('campo-erro');
+      }
+      const num = paraNumero(nota);
+      if(!nota){
+        erros.push('Linha ' + (i + 1) + ' (' + (nome || 'sem nome') + '): falta a nota.');
+        if(inNota) inNota.classList.add('campo-erro');
+      } else if(num === null || num < 0 || num > 10){
+        erros.push('Linha ' + (i + 1) + ' (' + (nome || 'sem nome') + '): nota "' + nota + '" inválida (use um valor entre 0 e 10).');
+        if(inNota) inNota.classList.add('campo-erro');
+      }
+    });
+
+    if(!preenchidos.length){
+      erros.push('Informe ao menos um candidato com nome e nota (Passo 2).');
+    }
+    return erros;
+  }
+
+  function salvarPdf(){
+    const erros = validar();
+    if(erros.length){
+      mostrarAviso(erros);
+      return;
+    }
+    mostrarAviso([]);
+
+    /* Normaliza notas formatadas e organiza automaticamente em ordem alfabética */
+    const preenchidos = estado.candidatos
+      .filter(c => c.nome.trim() || c.nota.trim())
+      .map(c => ({ nome: c.nome.trim(), nota: fmtNota(paraNumero(c.nota)) }));
+    estado.candidatos = ordenarAlfabeticamente(preenchidos);
+    renderTabela();
+
+    const tituloOriginal = document.title;
+    const seiLimpo = estado.sei.replace(/\D/g, '');
+    document.title = seiLimpo ? ('Notas_SEI_' + seiLimpo) : 'Lancamento_de_Notas_TJPR';
+    const restaurar = () => {
+      document.title = tituloOriginal;
+      window.removeEventListener('afterprint', restaurar);
+    };
+    window.addEventListener('afterprint', restaurar);
+    window.print();
+  }
+
+  /* Eventos dos campos básicos */
+  $('lnUnidade').addEventListener('input', e => {
+    estado.unidade = e.target.value;
+    e.target.classList.remove('campo-erro');
+    renderPrevia();
+  });
+
+  $('lnSei').addEventListener('input', e => {
+    e.target.value = mascaraSei(e.target.value);
+    estado.sei = e.target.value;
+    e.target.classList.remove('campo-erro');
+    renderPrevia();
+  });
+
+  $('lnResponsavel').addEventListener('input', e => {
+    estado.responsavel = e.target.value;
+    e.target.classList.remove('campo-erro');
+    renderPrevia();
+  });
+
+  /* Eventos delegados da tabela de candidatos */
+  $('lnCorpo').addEventListener('input', e => {
+    const idx = Number(e.target.dataset.i);
+    if(Number.isNaN(idx) || !estado.candidatos[idx]) return;
+    if(e.target.classList.contains('in-nome')) estado.candidatos[idx].nome = e.target.value;
+    if(e.target.classList.contains('in-nota')) estado.candidatos[idx].nota = e.target.value;
+    e.target.classList.remove('campo-erro');
+    atualizarContagem();
+    renderPrevia();
+  });
+
+  $('lnCorpo').addEventListener('blur', e => {
+    if(!e.target.classList.contains('in-nota')) return;
+    const idx = Number(e.target.dataset.i);
+    const bruto = e.target.value.trim();
+    if(!bruto) return;
+    const num = paraNumero(bruto);
+    if(num !== null && num >= 0 && num <= 10){
+      const formatado = fmtNota(num);
+      e.target.value = formatado;
+      estado.candidatos[idx].nota = formatado;
+      e.target.classList.remove('campo-erro');
+      renderPrevia();
+    } else {
+      e.target.classList.add('campo-erro');
+      mostrarAviso(['Nota "' + bruto + '" na linha ' + (idx + 1) + ' não é válida — informe um valor entre 0 e 10.']);
+    }
+  }, true);
+
+  $('lnCorpo').addEventListener('keydown', e => {
+    if(e.key !== 'Enter') return;
+    const idx = Number(e.target.dataset.i);
+    if(Number.isNaN(idx)) return;
+    e.preventDefault();
+    if(e.target.classList.contains('in-nome')){
+      const notaEl = $('lnCorpo').querySelector('.in-nota[data-i="' + idx + '"]');
+      if(notaEl) notaEl.focus();
+    } else if(e.target.classList.contains('in-nota')){
+      if(idx === estado.candidatos.length - 1){
+        adicionarLinhas(1, true);
+      } else {
+        const prox = $('lnCorpo').querySelector('.in-nome[data-i="' + (idx + 1) + '"]');
+        if(prox) prox.focus();
+      }
+    }
+  });
+
+  $('lnCorpo').addEventListener('click', e => {
+    const btn = e.target.closest('[data-rem]');
+    if(!btn) return;
+    const idx = Number(btn.dataset.rem);
+    if(estado.candidatos.length === 1){
+      estado.candidatos[0] = { nome: '', nota: '' };
+    } else {
+      estado.candidatos.splice(idx, 1);
+    }
+    renderTabela();
+  });
+
+  /* Botões de ação */
+  $('lnBtnAdd').addEventListener('click', () => {
+    const qtdEl = $('lnQtdLinhas');
+    const qtd = parseInt(qtdEl.value, 10);
+    if(!Number.isInteger(qtd) || qtd < 1 || qtd > 200){
+      qtdEl.classList.add('campo-erro');
+      mostrarAviso(['Informe uma quantidade de linhas entre 1 e 200.']);
+      return;
+    }
+    qtdEl.classList.remove('campo-erro');
+    mostrarAviso([]);
+    adicionarLinhas(qtd, true);
+  });
+
+  $('lnBtnLimpar').addEventListener('click', () => {
+    const temDados = estado.unidade.trim() || estado.sei.trim() || estado.responsavel.trim()
+      || estado.candidatos.some(c => c.nome.trim() || c.nota.trim());
+    if(temDados && !confirm('Limpar todos os dados e candidatos preenchidos?')) return;
+    estado.unidade = '';
+    estado.sei = '';
+    estado.responsavel = '';
+    estado.candidatos = [{ nome: '', nota: '' }];
+    $('lnUnidade').value = '';
+    $('lnSei').value = '';
+    $('lnResponsavel').value = '';
+    $('lnQtdLinhas').value = '1';
+    mostrarAviso([]);
+    renderTabela();
+  });
+
+  $('lnBtnPdf').addEventListener('click', salvarPdf);
+
+  renderTabela();
+})();
+</script>
+</body>
+</html>

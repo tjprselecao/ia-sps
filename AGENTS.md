@@ -51,6 +51,7 @@
 10. **Registro e versão.**
    - Ferramenta nova entra em `FERRAMENTAS`, no `ferramentas.js`.
    - Toda mudança publicada atualiza `VERSAO_APP` e ganha uma entrada **no topo** do `CHANGELOG` (`changelog.js`).
+   - Exceção: a pasta `ferramentas-site/` guarda páginas autônomas, fora do portal e do versionamento. Antes de editar uma delas, leia [`ferramentas-site/LEIAME.md`](ferramentas-site/LEIAME.md).
 11. **Repositório público.** Nunca grave no repositório, nem nos docs, senhas, PINs, dados reais de candidatos, planilhas reais ou chaves não publicáveis.
 12. **Preserve o estilo do arquivo que está editando:** dialeto ES5 ou ES6, aspas, espaçamento e fim de linha (CRLF onde já existe).
 13. **Não altere arquivos sem pedido do usuário.** Em mudanças que envolvem regra de negócio ou vários arquivos, apresente um plano antes.

@@ -20,6 +20,7 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 | `index.html` | — | — | — | índice | — |
 | `jogos.html`, `flappy.html`, `arkanoia.html` | (JOGOS) | — | — | — | localStorage (Flappy) |
 | `residencia_ensalamento.html` | **fora do registro** | — | — | — | — |
+| `ferramentas-site/lancanota.html` | **fora do portal** | `ln` | digitação | PDF (impressão) | nenhuma |
 
 ---
 
@@ -348,3 +349,13 @@ Página reservada ("Em desenvolvimento"), **sem `_logic.js` e fora de `FERRAMENT
 | `arkanoia.html` | Iframe de um build Godot hospedado em outro repositório do GitHub Pages. O "ranking global" é do jogo externo, não deste projeto |
 
 Os rodapés dos jogos repetem o aviso das ferramentas, que fala em "lançamento no Hércules".
+
+---
+
+## Fora do portal (`ferramentas-site/`)
+
+Páginas autônomas, sem registro, sem `core` e sem versionamento. A ficha de cada uma está em [`../ferramentas-site/LEIAME.md`](../ferramentas-site/LEIAME.md).
+
+| Página | O que faz |
+|---|---|
+| `lancanota.html` | Lançamento de Notas: a unidade digita nome e nota dos candidatos e salva um PDF em ordem alfabética |

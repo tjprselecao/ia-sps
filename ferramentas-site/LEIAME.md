@@ -1,0 +1,47 @@
+# ferramentas-site/
+
+Páginas autônomas mantidas junto com o portal, mas que **não fazem parte dele**:
+
+- não entram no registro (`ferramentas.js`) nem no índice;
+- **não entram no versionamento**: mudar um arquivo daqui não altera `VERSAO_APP` nem ganha entrada no `CHANGELOG`;
+- não carregam `core.css`, `core.js` nem `layout.js`. Cada página é um arquivo único, com CSS, logotipo e lógica embutidos.
+
+Elas ficam no repositório para estarem acessíveis e para servirem de contexto às IAs que as editarem.
+
+## O que continua valendo (regras do `AGENTS.md`)
+
+- Sem dependências externas: nada de CDN, fonte ou script por URL.
+- Dados de candidatos nunca saem do navegador.
+- Escapar tudo o que vem do usuário antes de inserir no HTML.
+- Cores do Manual de Marca do TJPR, textos em português do Brasil e nenhum aviso silencioso.
+- Repositório público: sem dados reais, senhas ou chaves.
+- Preservar o estilo do arquivo (estas páginas usam ES6: `const`, arrow functions).
+
+## O que não se aplica
+
+- Rodapé padrão do portal, cabeçalho do `layout.js` e classes do `core.css`.
+- Versão e changelog. O commit leva só um título descritivo, sem número de versão.
+
+## Páginas
+
+### Lançamento de Notas — `lancanota.html`
+
+Formulário para a unidade lançar as notas dos candidatos e salvar um PDF com o resultado.
+
+| Item | Detalhe |
+|---|---|
+| Prefixo de ids | `ln` |
+| Entradas | Digitação: nome da unidade, número do SEI (máscara `0000000-00.0000.8.16.0000`), responsável pelo preenchimento, e lista de candidatos com nome e nota |
+| Saída | PDF pela impressão do navegador (`window.print`), em A4, com o nome do arquivo sugerido `Notas_SEI_<números do SEI>` |
+| Documento | Logotipo do TJPR, cabeçalho ("LANÇAMENTO DE NOTAS", SEI, unidade em maiúsculas), tabela ORDEM/NOME/NOTA em ordem alfabética e rodapé com o responsável, a data e a hora |
+| Persistência | Nenhuma: tudo fica na memória da página |
+
+**Regras**
+- Nota de 0 a 10, com duas casas decimais. A digitação rápida segue a regra dos geradores do portal (`paraNumero`): `33` vira 3,30; `90` vira 9,00; `725` vira 7,25; `10` vira 10,00.
+- Os candidatos são ordenados por nome (`ordenarAlfabeticamente`, `localeCompare` pt-BR, sem diferenciar acentos ou maiúsculas). Ao salvar, a tabela da tela também é reordenada e as notas são normalizadas.
+- `validar` exige os três campos do Passo 1, nome e nota em toda linha preenchida e ao menos um candidato. Os erros aparecem na caixa `lnAviso`, com o número da linha.
+- Enter no nome pula para a nota; Enter na nota da última linha cria uma linha nova.
+
+**Armadilhas**
+- O logotipo (`LOGO_TJPR`) é uma cópia em base64 do `tjpr_logo.js` do portal. Se o logo oficial mudar, atualize as duas cópias.
+- O `esc` local escapa aspas, então serve também para valor de atributo.

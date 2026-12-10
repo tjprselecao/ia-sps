@@ -4,6 +4,7 @@
 
 - **`VERSAO_APP`** em `ferramentas.js` é a versão exibida no canto do cabeçalho (botão "v. x.y.z").
 - **`CHANGELOG`** em `changelog.js` é o histórico exibido ao clicar na versão. A **primeira** entrada deve ter `v` igual a `VERSAO_APP`, e o cabeçalho marca essa entrada como "em uso".
+- **Fora do versionamento:** mudanças só em `ferramentas-site/` não alteram `VERSAO_APP` nem o `CHANGELOG`. O commit leva um título descritivo sem versão, por exemplo `ferramentas-site: lancanota.html - o que mudou`.
 
 ## Numeração (deduzida do histórico)
 

@@ -53,6 +53,7 @@
 │   ├── resultado_final_unidades_limpeza.sql   rodar uma vez após a v3.24
 │   └── vagas_estado.sql
 ├── deprecados/                  Arquivos tirados de uso (não referenciar). Ver LEIAME.md
+├── ferramentas-site/            Páginas autônomas fora do portal e do versionamento (lancanota.html). Ver LEIAME.md
 │
 ├── AGENTS.md  GEMINI.md  docs/  Instruções e documentação para IA e pessoas
 ├── .gitignore                   Bloqueia dados reais (PDF, planilhas, CSV, Recursos/old/)
