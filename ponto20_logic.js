@@ -694,127 +694,43 @@
   function renderPainelRegraCotas(info){
     if(!regraCotasWrap) return;
     const cotas = info.cotas;
-    const temCaixa = cotas && (cotas.temEfeitoDecreto || cotas.temDivergenciaCotaEntrada || cotas.temParagrafo13);
-    if(!temCaixa){
+    if(!cotas || cotas.modosDisponiveis.length <= 1){
       regraCotasWrap.innerHTML = '';
       return;
     }
 
-    const todos = info.todosCruzados;
     const rotEnt = info.manual ? 'Ordem informada manualmente' : 'Ordem original da Tabela 1';
-    let h = '<div class="regra-cotas-box">';
+    const rotulos = {
+      decreto527: 'Classificação ajustada (Decreto nº 527/2026)',
+      original: cotas.temEfeitoDecreto
+        ? 'Regra original (sem reversão entre cotas)'
+        : 'Classificação ajustada pelas cotas (Decisão 11697384)',
+      entrada: rotEnt
+    };
+    const notas = {
+      decreto527: 'aplicando §§ 11 e 12 do Decreto nº 527/2026',
+      original: cotas.temEfeitoDecreto
+        ? 'vagas sem cotista revertendo para a ampla concorrência'
+        : 'cotistas posicionados conforme a Decisão 11697384',
+      entrada: 'mantendo a ordem recebida sem reposicionar cotistas'
+    };
 
-    if(cotas.temEfeitoDecreto){
-      h += '<p class="regra-cotas-tit">Atenção — regra de reversão de cotas (Decreto Judiciário nº 527/2026)</p>';
-      h += '<p class="regra-cotas-desc">Foram detectados candidatos enquadrados nas novas regras de reversão entre vagas reservadas '
-        + '(<strong>§ 11</strong>: indígena &rarr; pretos e pardos; <strong>§ 12</strong>: sem indígenas nem pretos e pardos &rarr; PcD e, por último, ampla). '
-        + 'Escolha abaixo qual classificação deseja gerar:</p>';
-
-      const revComEfeito = cotas.reversoes.filter(r => r.posOriginal !== r.posDecreto);
-      const revLista = revComEfeito.length ? revComEfeito : cotas.reversoes;
-      if(revLista.length){
-        h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Reversões aplicadas pelo Decreto nº 527/2026:</strong></p>';
-        h += '<ul class="regra-cotas-lista">';
-        revLista.slice(0, 12).forEach(r => {
-          const c = todos[r.id];
-          const de = TJPRCore.ROTULO_TIPO_VAGA[r.tipo] || r.tipo;
-          const para = TJPRCore.ROTULO_TIPO_VAGA[r.lista] || r.lista;
-          const mov = (r.posOriginal && r.posDecreto && r.posOriginal !== r.posDecreto)
-            ? ' — ' + c.nome + ' (' + r.posOriginal + 'ª → ' + r.posDecreto + 'ª)'
-            : ' — ' + c.nome + ' (mantida na ' + r.posDecreto + 'ª)';
-          h += '<li>Vaga ' + r.vaga + ' (' + escapeHtml(de) + ' → ' + escapeHtml(para) + ', ' + escapeHtml(r.paragrafo) + ')' + escapeHtml(mov) + '</li>';
-        });
-        if(revLista.length > 12) h += '<li>… e mais ' + (revLista.length - 12) + ' reversão(ões)</li>';
-        h += '</ul>';
-      }
-
-      const muds = cotas.mudancasDecVsOrig;
-      const subiram = muds.filter(m => {
-        const d = cotas.posicoes.original.get(m.id), p = cotas.posicoes.decreto527.get(m.id);
-        return d && p && p < d;
-      });
-      const outros = muds.filter(m => subiram.indexOf(m) === -1);
-      h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Alterações em relação à regra original (' + muds.length + ' candidato(s)):</strong></p>';
-      h += '<ul class="regra-cotas-lista">';
-      subiram.concat(outros).slice(0, 10).forEach(m => {
-        h += '<li>' + escapeHtml(descreverMovimento(m, cotas.posicoes.original, cotas.posicoes.decreto527, info.maxNum, todos)) + '</li>';
-      });
-      if(muds.length > 10) h += '<li>… e mais ' + (muds.length - 10) + ' candidato(s)</li>';
-      h += '</ul>';
-
-      if(cotas.temDivergenciaCotaEntrada){
-        h += '<p class="regra-cotas-desc"><strong>Observação:</strong> a ordem da ' + escapeHtml(info.rotT1)
-          + ' também divergia da sequência de cotas da Decisão 11697384 (por exemplo, candidato cotista identificado apenas na Tabela 2).</p>';
-      }
-    } else if(cotas.temDivergenciaCotaEntrada){
-      h += '<p class="regra-cotas-tit">Atenção — ordem das vagas reservadas (Decisão 11697384)</p>';
-      h += '<p class="regra-cotas-desc">A ordem da ' + escapeHtml(info.rotT1)
-        + ' não posiciona os candidatos cotistas conforme a sequência oficial de vagas reservadas (por exemplo, candidato marcado como cotista apenas na Tabela 2 ou lista em ordem de mérito). '
-        + 'As reversões novas do Decreto nº 527/2026 não alteraram este caso, mas você pode usar a ordem corrigida pelas cotas ou manter a ordem original de entrada:</p>';
-      const muds = cotas.mudancasOrigVsEnt;
-      h += '<ul class="regra-cotas-lista">';
-      muds.slice(0, 10).forEach(m => {
-        h += '<li>' + escapeHtml(descreverMovimento(m, cotas.posicoes.entrada, cotas.posicoes.original, info.maxNum, todos)) + '</li>';
-      });
-      if(muds.length > 10) h += '<li>… e mais ' + (muds.length - 10) + ' candidato(s)</li>';
-      h += '</ul>';
-    } else {
-      h += '<p class="regra-cotas-tit">Atenção — regra de reversão de cotas (Decreto Judiciário nº 527/2026)</p>';
-    }
-
-    if(cotas.modosDisponiveis.length > 1){
-      const descOpcoes = {
-        decreto527: {
-          tit: 'Classificação ajustada (Decreto nº 527/2026)',
-          sub: 'Aplica a sequência de vagas reservadas com as reversões entre cotas dos §§ 11 e 12.'
-        },
-        original: cotas.temEfeitoDecreto
-          ? {
-              tit: 'Regra original (sem reversão entre cotas)',
-              sub: 'Vagas reservadas sem candidato revertem direto para a ampla concorrência (Decisão 11697384).'
-            }
-          : {
-              tit: 'Classificação ajustada pelas cotas (Decisão 11697384)',
-              sub: 'Posiciona os cotistas identificados na Tabela 2 nas vagas reservadas correspondentes.'
-            },
-        entrada: {
-          tit: rotEnt,
-          sub: 'Mantém exatamente a ordem recebida, sem reposicionar candidatos pelas cotas.'
-        }
-      };
-
-      h += '<div class="regra-cotas-opcoes" role="radiogroup" aria-label="Regra de classificação das cotas">';
-      cotas.modosDisponiveis.forEach(m => {
-        const ativa = info.modoAtivo === m;
-        const d = descOpcoes[m];
-        h += '<label class="regra-cotas-opcao' + (ativa ? ' ativa' : '') + '">'
-          + '<input type="radio" name="p20RegraCotas" value="' + m + '"' + (ativa ? ' checked' : '') + '>'
-          + '<span class="regra-cotas-opcao-texto"><strong>' + escapeHtml(d.tit) + '</strong>'
-          + escapeHtml(d.sub) + '</span></label>';
-      });
-      h += '</div>';
-
-      if(info.modoAtivo === 'decreto527' || (info.modoAtivo === 'original' && !cotas.temEfeitoDecreto)){
-        h += '<p class="regra-cotas-nota">As linhas destacadas em amarelo na tabela abaixo mudaram de posição (o destaque aparece só na tela, não vai para a cópia nem para o CSV).</p>';
-      }
-    }
-
-    if(cotas.temParagrafo13){
-      const vagasTxt = cotas.casosParagrafo13.slice(0, 8).map(c => 'vaga ' + c.vaga).join(', ');
-      h += '<p class="regra-cotas-desc" style="margin-top:' + (cotas.modosDisponiveis.length > 1 ? '12px' : '0') + ';margin-bottom:0;">'
-        + '<strong style="color:var(--stamp-red)">Atenção (§ 13 do Decreto nº 527/2026):</strong> faltaram candidatos na ampla concorrência para todas as vagas Gerais ('
-        + escapeHtml(vagasTxt) + (cotas.casosParagrafo13.length > 8 ? '…' : '')
-        + '). A ferramenta apenas alerta e não reordena automaticamente.</p>';
-    }
-
-    h += '</div>';
+    let h = '<div class="upload-panel" style="margin:0 0 18px;">'
+      + '<span style="font-size:13px;color:var(--ink-soft);">Ordem de classificação:</span>';
+    cotas.modosDisponiveis.forEach(m => {
+      const ativa = info.modoAtivo === m;
+      h += '<button type="button" class="link-btn' + (ativa ? ' forte' : '') + '" data-regra="' + m + '" aria-pressed="' + (ativa ? 'true' : 'false') + '">'
+        + escapeHtml(rotulos[m]) + '</button>';
+    });
+    h += '<span style="flex:1 1 100%;font-size:12px;line-height:1.45;color:var(--ink-soft);">' + escapeHtml(notas[info.modoAtivo] || '') + '</span></div>';
     regraCotasWrap.innerHTML = h;
 
-    Array.prototype.forEach.call(regraCotasWrap.querySelectorAll('input[name="p20RegraCotas"]'), function(inp){
-      inp.addEventListener('change', function(){
-        if(!inp.checked || !ultimoProcessamento) return;
-        if(inp.value === ultimoProcessamento.modoAtivo) return;
-        aplicarModoClassificacao(inp.value);
+    Array.prototype.forEach.call(regraCotasWrap.querySelectorAll('button[data-regra]'), function(btn){
+      btn.addEventListener('click', function(){
+        if(!ultimoProcessamento) return;
+        const nova = btn.dataset.regra;
+        if(nova === ultimoProcessamento.modoAtivo) return;
+        aplicarModoClassificacao(nova);
       });
     });
   }
@@ -884,22 +800,57 @@
         html += '<br>Nenhum candidato aprovado é cotista — a coluna RESERVA, vazia, foi suprimida da tabela final.';
       }
       if(cotas && cotas.temEfeitoDecreto){
+        const todos = info.todosCruzados;
         const modoResumo = info.modoAtivo === 'decreto527'
-          ? 'Classificação ajustada pelo Decreto nº 527/2026 aplicada'
+          ? 'classificação ajustada aplicada (alterne para a regra original na barra abaixo, se desejar)'
           : (info.modoAtivo === 'original'
-              ? 'Regra original selecionada (sem as reversões do Decreto nº 527/2026)'
-              : 'Ordem original de entrada selecionada');
-        html += '<br><strong style="color:var(--stamp-red)">Regra de reversão de cotas (Decreto nº 527/2026)</strong> — '
-          + escapeHtml(modoResumo) + '. Veja o detalhamento e escolha a opção desejada no quadro logo abaixo.';
+              ? 'regra original selecionada (sem as reversões entre cotas do Decreto nº 527/2026)'
+              : 'ordem original de entrada selecionada');
+        const revComEfeito = cotas.reversoes.filter(r => r.posOriginal !== r.posDecreto);
+        const revUsadas = revComEfeito.length ? revComEfeito : cotas.reversoes;
+        const idsJaListados = new Set();
+        const itensDecreto = revUsadas.map(r => {
+          idsJaListados.add(r.id);
+          const c = todos[r.id];
+          const de = TJPRCore.ROTULO_TIPO_VAGA[r.tipo] || r.tipo;
+          const para = TJPRCore.ROTULO_TIPO_VAGA[r.lista] || r.lista;
+          const mCorr = cotas.mudancasDecVsOrig.find(x => x.id === r.id);
+          const movTxt = mCorr
+            ? descreverMovimento(mCorr, cotas.posicoes.original, cotas.posicoes.decreto527, info.maxNum, todos)
+            : (c.nome + ' (mantida na ' + r.posDecreto + 'ª)');
+          return 'Vaga ' + r.vaga + ' (' + de + ' → ' + para + ', ' + r.paragrafo + ') — ' + movTxt;
+        });
+        const demaisMuds = cotas.mudancasDecVsOrig.filter(m2 => !idsJaListados.has(m2.id));
+        const subiram = demaisMuds.filter(m2 => {
+          const d = cotas.posicoes.original.get(m2.id), p = cotas.posicoes.decreto527.get(m2.id);
+          return d && p && p < d;
+        });
+        const outros = demaisMuds.filter(m2 => subiram.indexOf(m2) === -1);
+        subiram.concat(outros).forEach(m2 => {
+          itensDecreto.push(descreverMovimento(m2, cotas.posicoes.original, cotas.posicoes.decreto527, info.maxNum, todos));
+        });
+        html += listaAviso('<strong style="color:var(--stamp-red)">Reversão de vagas reservadas (Decreto nº 527/2026)</strong> — '
+          + escapeHtml(modoResumo) + ':', itensDecreto, 12);
+
+        if(cotas.temDivergenciaCotaEntrada){
+          html += '<br>Observação: a ordem da ' + escapeHtml(info.rotT1)
+            + ' também divergia da sequência de cotas da Decisão 11697384 (por exemplo, cotista identificado apenas na Tabela 2) — as três opções estão disponíveis na barra abaixo.';
+        }
       } else if(cotas && cotas.temDivergenciaCotaEntrada){
+        const todos = info.todosCruzados;
         const modoResumo = info.modoAtivo === 'original'
-          ? 'Classificação ajustada pela sequência de cotas (Decisão 11697384)'
-          : 'Ordem original de entrada mantida';
-        html += '<br><strong style="color:var(--stamp-red)">Ordem de cotas diferente da ' + escapeHtml(info.rotT1) + '</strong> — '
-          + escapeHtml(modoResumo) + '. Veja o detalhamento e alterne a opção no quadro logo abaixo.';
+          ? 'classificação ajustada pela sequência oficial de cotas (Decisão 11697384); alterne na barra abaixo para manter a ordem de entrada'
+          : 'ordem original de entrada mantida';
+        const movItens = cotas.mudancasOrigVsEnt.map(m2 =>
+          descreverMovimento(m2, cotas.posicoes.entrada, cotas.posicoes.original, info.maxNum, todos));
+        html += listaAviso('<strong style="color:var(--stamp-red)">Ordem da ' + escapeHtml(info.rotT1) + ' diverge da sequência de cotas</strong> — '
+          + escapeHtml(modoResumo) + ':', movItens, 10);
       }
       if(cotas && cotas.temParagrafo13){
-        html += '<br><strong style="color:var(--stamp-red)">Possível caso do § 13 (Decreto nº 527/2026)</strong> — veja o quadro abaixo (nenhuma reordenação automática foi aplicada).';
+        const vagasTxt = cotas.casosParagrafo13.slice(0, 8).map(c => 'vaga ' + c.vaga).join(', ');
+        html += '<br><strong style="color:var(--stamp-red)">Atenção (§ 13 do Decreto nº 527/2026)</strong> — faltaram candidatos na ampla concorrência para todas as vagas Gerais ('
+          + escapeHtml(vagasTxt) + (cotas.casosParagrafo13.length > 8 ? '…' : '')
+          + '). A ferramenta apenas alerta e não reordena automaticamente.';
       }
       if(temEmpateCotaSemData){
         html += listaAviso('<strong style="color:var(--stamp-red)">' + cotas.empatesCotaSemData.length + ' empate(s) de nota envolvendo cotista sem data de nascimento para todos</strong> — mantida a ordem relativa de entrada entre os empatados; confira:', cotas.empatesCotaSemData);
@@ -946,7 +897,11 @@
 
     renderPainelRegraCotas(info);
 
-    let html = '<div class="simple-table-wrap"><table class="simple-table"><thead><tr>' +
+    const temDestaqueCota = outputRows.some(r => r._mudouCota && !r._unmatched);
+    let html = temDestaqueCota
+      ? '<p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Legenda (só na tela): <span style="display:inline-block;padding:0 6px;background:#e9f5f6;border-left:3px solid var(--teal);color:var(--ink);">linha destacada</span> posição alterada pela regra de cotas (não vai para a cópia nem para o CSV).</p>'
+      : '';
+    html += '<div class="simple-table-wrap"><table class="simple-table"><thead><tr>' +
       activeCols.map(c => '<th>'+escapeHtml(c)+'</th>').join('') +
       '</tr></thead><tbody>';
     outputRows.forEach(r => {

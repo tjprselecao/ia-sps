@@ -16,9 +16,10 @@
     opacity:0.42;
     font-style:italic;
   }
-  /* Local e endereço próprios de cada tabela (opção "Um local por tabela", só
-     no presencial). Reaproveita a faixa .bloco-dia-horarios do core.css e só
-     troca o arranjo: grade de duas colunas, que vira uma em tela estreita. */
+  /* Local e endereço/link próprios de cada tabela ("Um local por tabela" no
+     presencial ou modalidade "Mista"). Reaproveita a faixa .bloco-dia-horarios
+     do core.css e só troca o arranjo: grade de duas colunas, que vira uma em
+     tela estreita. */
   .p18-local-tabela{
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
     align-items:start;
@@ -59,7 +60,7 @@
     <p class="step-desc">A ferramenta cobre a fase de divulgação da <strong>Convocação para Entrevista</strong>, do relatório da Fábrica de Provas até o PDF assinado e a lista de e-mails para o SEI.</p>
     <ul class="step-list">
       <li><strong>Passo 1</strong> — enviar o Relatório de convocação para entrevistas (.xlsx da Fábrica de Provas). Reprovados são descartados automaticamente, menos o cotista com nota a partir de 4,80, que é convocado com aviso.</li>
-      <li><strong>Passo 2</strong> — alocar os convocados: criar as datas de entrevista, puxar candidatos para cada uma e definir os horários de cada dia. Na entrevista presencial em que cada grupo é atendido num lugar diferente, marque <strong>Um local por tabela</strong>: cada tabela vira um grupo (<strong>Grupo 1</strong>, <strong>Grupo 2</strong>…, título editável), com local e endereço próprios. No documento, cada grupo sai com o seu título e uma linha o separa do seguinte.</li>
+      <li><strong>Passo 2</strong> — alocar os convocados: criar as datas de entrevista, puxar candidatos para cada uma e definir os horários de cada dia. Na entrevista presencial em que cada grupo é atendido num lugar diferente, marque <strong>Um local por tabela</strong>: cada tabela vira um grupo (<strong>Grupo 1</strong>, <strong>Grupo 2</strong>…, título editável), com local e endereço próprios. Quando a mesma convocação combinar entrevistas presenciais e remotas, escolha a modalidade <strong>Mista</strong>: cada grupo define se é <strong>Presencial</strong> (local e endereço) ou <strong>On-line</strong> (local e link único do grupo ou coluna Link por candidato). No documento, cada grupo sai com o seu título e uma linha o separa do seguinte.</li>
       <li><strong>Passo 3</strong> — preencher os dados da convocação (protocolo SEI, unidade, local, endereço…).</li>
       <li><strong>Passo 4</strong> — gerar o documento, conferir, editar, copiar ou salvar em PDF.</li>
       <li><strong>Passo 5</strong> — copiar os blocos separados para publicar o edital no Athos.</li>
@@ -116,33 +117,40 @@
       <strong>1400</strong> vira 14h00min sozinho) ou clique em <strong>📅</strong> / <strong>🕐</strong> para selecionar com o mouse.
     </p>
 
-    <div class="notice-banner warn" style="margin-left:0;">
+    <div class="notice-banner warn">
       <strong>Confira a regra de convocação do item 6 do edital.</strong>
       Havendo <strong>empate na nota da última colocação convocada</strong>, todos os candidatos
       empatados naquela nota devem ser convocados — o relatório da Fábrica de Provas pode ter cortado a lista antes disso.
       A ferramenta sinaliza os empates encontrados, mas a conferência contra o edital é sua.
     </div>
 
-    <div class="upload-panel" style="gap:14px 22px;">
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft);">Modalidade
-        <select id="p18F_modalidade" style="padding:6px 8px;border:1px solid var(--line);background:#fffdf7;font-family:'Barlow',system-ui,sans-serif;font-size:13px;">
+    <div class="upload-panel" style="margin-top:12px;gap:10px 18px;">
+      <label class="campo-check" style="gap:8px;font-size:13px;">Modalidade
+        <select id="p18F_modalidade" style="height:34px;padding:6px 8px;border:1px solid var(--line);background:var(--white);font-family:'Barlow',system-ui,sans-serif;font-size:13px;color:var(--ink);">
           <option value="Presencial">Presencial</option>
           <option value="On-line">On-line</option>
+          <option value="Mista">Mista</option>
         </select>
       </label>
       <!-- só no presencial: cada tabela ganha local e endereço próprios -->
-      <label id="p18CampoLocalTabela" style="font-size:13px;color:var(--ink-soft);" title="Para quando cada grupo de convocados é entrevistado num local diferente (ex.: os 5 primeiros no gabinete e os demais na secretaria)"><input type="checkbox" id="p18LocalPorTabela"> Um local por tabela</label>
+      <label class="campo-check" id="p18CampoLocalTabela" title="Para quando cada grupo de convocados é entrevistado num local diferente (ex.: os 5 primeiros no gabinete e os demais na secretaria)"><input type="checkbox" id="p18LocalPorTabela"> Um local por tabela</label>
       <span style="width:1px;align-self:stretch;background:var(--paper-dark);"></span>
-      <span style="font-size:13px;color:var(--ink-soft);">Colunas extras:</span>
-      <label style="font-size:13px;color:var(--ink-soft);"><input type="checkbox" id="p18ColReserva"> Reserva</label>
-      <label id="p18CampoColLink" style="font-size:13px;color:var(--ink-soft);"><input type="checkbox" id="p18ColLink"> Link</label>
-      <label style="font-size:13px;color:var(--ink-soft);"><input type="checkbox" id="p18ColEmail"> E-mail</label>
-      <span class="file-name">a modalidade define a coluna Link e os campos do passo 3; “Um local por tabela” (presencial) leva Local e Endereço para cada tabela; Data e Horário aparecem sozinhos, conforme a alocação</span>
+      <span style="font-size:12.5px;color:var(--ink-soft);">Colunas extras:</span>
+      <label class="campo-check"><input type="checkbox" id="p18ColReserva"> Reserva</label>
+      <label class="campo-check" id="p18CampoColLink"><input type="checkbox" id="p18ColLink"> Link</label>
+      <label class="campo-check"><input type="checkbox" id="p18ColEmail"> E-mail</label>
+      <span style="flex:1 1 100%;font-size:12px;line-height:1.5;color:var(--ink-soft);">A modalidade define os campos do passo 3 e dos grupos; em <strong>Mista</strong>, cada grupo escolhe Presencial ou On-line, com o próprio Local e Endereço ou Link. Data e Horário aparecem sozinhos, conforme a alocação.</span>
     </div>
 
     <div class="painel-nova-data">
       <label class="campo-vert campo-data">Nova data de entrevista
         <input type="text" class="exemplo-input" id="p18NovaData" placeholder="Ex: 30/07/2026">
+      </label>
+      <label class="campo-vert" id="p18CampoNovaMod" style="display:none;">Modalidade
+        <select id="p18NovaMod">
+          <option value="Presencial">Presencial</option>
+          <option value="On-line">On-line</option>
+        </select>
       </label>
       <label class="campo-vert">Candidatos
         <select id="p18QuantosModo">
@@ -191,9 +199,9 @@
       <label id="p18CampoLink" style="font-size:12.5px;color:var(--ink-soft);grid-column:1/-1;">Link da sala virtual<br><input type="text" class="exemplo-input" id="p18F_link" placeholder="Ex: https://teams.microsoft.com/l/meetup-join/..." style="width:100%;padding:8px;border:1px solid var(--line);"></label>
       <label style="font-size:12.5px;color:var(--ink-soft);grid-column:1/-1;">Observações<br><textarea id="p18F_observacoes" style="min-height:80px;font-family:'Barlow',system-ui,sans-serif;font-size:13px;"></textarea></label>
     </div>
-    <div class="notice-banner warn" id="p18AvisoLink" style="margin-left:0;display:none;"></div>
-    <div class="notice-banner" id="p18ResumoAlocacao" style="margin-left:0;"></div>
-    <p class="step-desc" style="font-size:12.5px;">Data e horário vêm da alocação feita no passo 2, e é lá que fica a <strong>modalidade</strong> — é ela que decide se aqui aparece o Endereço ou o Link da sala. No endereço, cada Enter vira uma quebra de linha no documento; em observações, cada linha vira um parágrafo.</p>
+    <div class="notice-banner warn" id="p18AvisoLink" style="display:none;"></div>
+    <div class="notice-banner" id="p18ResumoAlocacao"></div>
+    <p class="step-desc" style="font-size:12.5px;">Data e horário vêm da alocação feita no passo 2, e é lá que fica a <strong>modalidade</strong> — é ela que decide se aqui aparece o Endereço, o Link da sala ou se cada grupo define os próprios dados (modalidade mista / um local por tabela). No endereço, cada Enter vira uma quebra de linha no documento; em observações, cada linha vira um parágrafo.</p>
     <div class="step-content" style="margin-top:18px;">
       <button type="button" class="run-btn" id="p18BtnGerar">Gerar convocação</button>
     </div>

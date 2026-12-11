@@ -73,7 +73,7 @@ Ao levar utilitários para o core, decida caso a caso se essas páginas passam a
 | `edital_modelos.js` | `EDITAL_PARAS` |
 | `vendor/` | `pdfjsLib`, `pdfjsWorker`, `XLSX` |
 
-Os `_logic.js` ficam dentro de uma IIFE e não criam globais, exceto o objeto de depuração que cada um expõe: `window.RH`, `window.Fluxo`, `window.VagasConsulta`, `window.ResultadoFinal`, `window.__ED_TEST__`, `window.__P20_TEST__`. Alguns exportam também por `module.exports`, para testes em Node.
+Os `_logic.js` ficam dentro de uma IIFE e não criam globais, exceto o objeto de depuração que cada um expõe: `window.RH`, `window.Fluxo`, `window.VagasConsulta`, `window.ResultadoFinal`, `window.__ED_TEST__`, `window.__P18_TEST__`, `window.__P20_TEST__`. Alguns exportam também por `module.exports`, para testes em Node.
 
 ---
 

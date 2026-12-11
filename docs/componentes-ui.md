@@ -108,7 +108,6 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 ```
 
 - Aviso flutuante temporário: `.fluxo-aviso`, que recebe `.aparece` para surgir e `.erro` para indicar falha. É controlado por uma função `avisar()` (ver [`core-api.md`](core-api.md)).
-- **Painel de regra de cotas (Decreto nº 527/2026, desde a v3.33):** `.regra-cotas-box` (gradação ouro `#fdf7ea`, borda esquerda `--gold`), com `.regra-cotas-tit`, `.regra-cotas-desc`, `.regra-cotas-lista`, `.regra-cotas-opcoes`, `.regra-cotas-opcao` (`.ativa` em `#e9f5f6` / `--teal`), `.regra-cotas-opcao-texto` e `.regra-cotas-nota`. Usado no Ponto 20 e no Hércules da Residência para alertar reversões entre cotas e oferecer a alternância entre classificação ajustada e regra original.
 
 ## Ações
 
@@ -128,7 +127,7 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 <!-- Conferência de dados: mono, cabeçalho fixo, rolagem -->
 <div class="table-scroll"><table> <thead><tr><th>…</th></tr></thead> <tbody>…</tbody> </table></div>
 <!-- tr.unmatched destaca uma linha sem correspondência no cruzamento -->
-<!-- tr.cota-ajustada destaca em amarelo claro (#fdf7ea) linhas cuja posição mudou pela regra de cotas (só na tela, nunca copiado/exportado) -->
+<!-- tr.cota-ajustada destaca em azul claro (#e9f5f6, com barra --teal) linhas cuja posição mudou pela regra de cotas (só na tela, nunca copiado/exportado) -->
 
 <!-- Tabela "limpa" para colar no Word/Excel/Athos: borda 1pt preta -->
 <div class="simple-table-wrap"><table class="simple-table">…</table></div>
@@ -157,7 +156,7 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 
 `.bloco-dia` (`.sem-dia` para o bloco "A atribuir"; `.drop-into` ao receber um arrasto), `.bloco-dia-cab`, `.bloco-dia-tit`, `.bloco-dia-qtd`, `.bloco-dia-acoes`, `.bloco-dia-horarios`, `.bloco-dia-corpo`, `.zona-vazia`.
 
-- Exclusiva do Ponto 18 (no `<style>` de `ponto_18.html`): `.p18-local-tabela`, aplicada junto com `.bloco-dia-horarios`. É a faixa de local e endereço da opção "Um local por tabela": grade de duas colunas, que vira uma abaixo de 600px. Também exclusiva do Ponto 18: `.p18-titulo-grupo`, o campo de título editável do grupo, com a mesma fonte do `.bloco-dia-tit`.
+- Exclusiva do Ponto 18 (no `<style>` de `ponto_18.html`): `.p18-local-tabela`, aplicada junto com `.bloco-dia-horarios` (grade de duas colunas que vira uma abaixo de 600px, usada nos blocos presenciais de "Um local por tabela" e da modalidade "Mista"). Também exclusiva do Ponto 18: `.p18-titulo-grupo`, o campo de título editável do grupo, com a mesma fonte do `.bloco-dia-tit`. Os demais controles da modalidade mista (seletor de modalidade do grupo e faixa de local/link dos grupos on-line) reaproveitam `.campo-vert`, `.campo-check` e `.bloco-dia-horarios` do `core.css`.
 
 ## Documento gerado em blocos (Athos)
 

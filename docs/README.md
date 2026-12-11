@@ -1,6 +1,6 @@
 # Documentação do portal de ferramentas da DSERFTA (TJPR)
 
-> **Base revisada em 2026-12-11, contra a versão 3.33** (`VERSAO_APP` em `ferramentas.js`).
+> **Base revisada em 2026-12-11, contra a versão 3.34** (`VERSAO_APP` em `ferramentas.js`).
 > Se a versão atual for bem mais nova, siga o roteiro de [`revisao.md`](revisao.md) § 2 antes de confiar em detalhes.
 
 Esta pasta é a **memória do projeto**. O portal é mantido com apoio de IA, a partir de várias máquinas e sem sessões sincronizadas. Por isso, tudo o que uma pessoa ou IA precisa saber para continuar o trabalho com segurança está aqui, e não na cabeça de quem fez nem na memória local de uma ferramenta.

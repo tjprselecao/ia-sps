@@ -481,12 +481,17 @@ function importarRelatorio(aoa){
    o candidato só guarda `diaId` (null = ainda não alocado). Mover de dia é
    trocar um campo — foi o que destravou o arrastar entre dias.            */
 
-function novoDia(data){
+function novoDia(data, modalidade){
   return {id:estado.diaSeq++, data:String(data||''),
           horarioModo:'individual',        // 'individual' | 'geral'
           horaInicial:'14h00', intervalo:15, horarioGeral:'',
-          // só usados com "Um local por tabela"; titulo vazio = "Grupo N" automático
-          local:'', endereco:'', titulo:''};
+          // usados em "Um local por tabela" e na modalidade "Mista";
+          // titulo vazio = "Grupo N" automático
+          local:'', endereco:'', titulo:'',
+          // usados na modalidade "Mista" (cada grupo escolhe Presencial ou On-line)
+          modalidade:normalizarModalidadeGrupo(modalidade),
+          linkModo:'unico',                // 'unico' | 'candidato' (só quando On-line)
+          link:''};
 }
 
 /* Um local por tabela (só no presencial): cada tabela do passo 2 leva o seu
@@ -494,19 +499,36 @@ function novoDia(data){
    LOCAL / ENDEREÇO acima de cada tabela. Veio de um pedido real: os cinco
    primeiros colocados entrevistados no gabinete e os demais na secretaria, no
    mesmo dia e horário. No on-line a opção não existe — lá, sala diferente por
-   convocado já é resolvida pela coluna Link. A marcação fica guardada mesmo no
-   on-line: voltar para presencial devolve tudo como estava. */
-function usaLocalPorTabela(){ return !!estado.doc.localPorTabela && !ehOnline(); }
-/* Com um local por tabela, duas tabelas podem ter a mesma data: "1º dia" e
-   "2º dia" enganariam. Aí cada bloco vira um GRUPO, com título que sai no
-   documento acima do conjunto DATA/HORÁRIO/LOCAL/ENDEREÇO — sem ele, no papel
-   não ficava claro a qual tabela cada local se referia (v3.25.1).
+   convocado já é resolvida pela coluna Link. Na modalidade "Mista" (v3.34),
+   cada tabela já funciona como um grupo próprio, escolhendo Presencial ou
+   On-line com seus respectivos campos. A marcação `localPorTabela` fica
+   guardada mesmo no on-line ou na mista: voltar para presencial devolve tudo
+   como estava. */
+function usaLocalPorTabela(){ return !!estado.doc.localPorTabela && !ehOnline() && !ehMista(); }
+function usaGruposPorTabela(){ return ehMista() || usaLocalPorTabela(); }
+function normalizarModalidadeGrupo(v){
+  return /on\s*-?\s*line/i.test(String(v||'')) ? 'On-line' : 'Presencial';
+}
+function modalidadeDoDia(dia){
+  if(ehMista()) return normalizarModalidadeGrupo(dia && dia.modalidade);
+  return normalizarModalidade(estado.doc.modalidade);
+}
+function diaEhOnline(dia){ return modalidadeDoDia(dia) === 'On-line'; }
+function diaUsaLinkPorCandidato(dia){
+  if(ehMista()) return diaEhOnline(dia) && !!dia && dia.linkModo==='candidato';
+  return usaLinkPorCandidato();
+}
+/* Com grupos por tabela ("Um local por tabela" ou modalidade "Mista"), duas
+   tabelas podem ter a mesma data: "1º dia" e "2º dia" enganariam. Aí cada
+   bloco vira um GRUPO, com título que sai no documento acima do conjunto
+   DATA/HORÁRIO/LOCAL/ENDEREÇO (ou LINK) — sem ele, no papel não ficava claro
+   a qual tabela cada local se referia (v3.25.1).
    O título é editável. Enquanto ninguém mexe, `titulo` fica vazio e vale o
    automático "Grupo N", que acompanha a ordem (desfazer o Grupo 1 faz o 2
    virar 1). Texto digitado fica fixo, como a pessoa escreveu. */
 function tituloAutomatico(k){ return 'Grupo '+(k+1); }
 function tituloDoGrupo(d, k){ return String((d && d.titulo)||'').trim() || tituloAutomatico(k); }
-function rotuloDia(k){ return usaLocalPorTabela() ? tituloDoGrupo(estado.dias[k], k) : (k+1)+'º dia'; }
+function rotuloDia(k){ return usaGruposPorTabela() ? tituloDoGrupo(estado.dias[k], k) : (k+1)+'º dia'; }
 function diaPorId(id){
   var achado=null;
   estado.dias.forEach(function(d){ if(d.id===id) achado=d; });
@@ -565,8 +587,9 @@ function fmtDataBarra(d){
 function criarData(){
   var data=String($('p18NovaData').value||'').trim();
   if(!lerDataBarra(data)){ alert('Informe a data da entrevista no formato dd/mm/aaaa.'); return; }
-  // com um local por tabela, repetir a data é o caso normal (mesmo dia, outro local)
-  if(!usaLocalPorTabela() && estado.dias.some(function(d){ return d.data===data; })){
+  // com grupos por tabela (um local por tabela ou modalidade mista), repetir a
+  // data é o caso normal (mesmo dia, outro local ou outra modalidade)
+  if(!usaGruposPorTabela() && estado.dias.some(function(d){ return d.data===data; })){
     if(!confirm('Já existe um dia com a data '+data+'. Criar assim mesmo?')) return;
   }
 
@@ -578,7 +601,8 @@ function criarData(){
   if(quantos<1){ alert('Informe quantos candidatos serão alocados nesta data.'); return; }
   if(quantos>disponiveis.length) quantos=disponiveis.length;
 
-  var dia=novoDia(data);
+  var modGrupo = (ehMista() && $('p18NovaMod')) ? $('p18NovaMod').value : 'Presencial';
+  var dia=novoDia(data, modGrupo);
   estado.dias.push(dia);
   // "primeiros colocados primeiro": a lista de não alocados já está na ordem
   // de classificação importada, então basta pegar os N do começo
@@ -588,6 +612,7 @@ function criarData(){
   renderQuadro();
   var restam=comNome(naoAlocados()).length;
   $('p18NotaCriar').textContent = quantos+' alocado(s) em '+data
+    + (ehMista() ? ' ('+dia.modalidade+')' : '')
     + (restam ? ' · '+restam+' ainda a atribuir' : ' · todos alocados');
 }
 
@@ -649,14 +674,16 @@ function colunasAtivas(){
   if(estado.cols.link)     cols.push({k:'link', t:'LINK'});
   return cols;
 }
-// Colunas de UMA tabela, no modo "Um local por tabela": a data já está na
-// linha DATA: acima dela, então a coluna DATA nunca é necessária; HORÁRIO só
-// aparece na tabela que usa horário por candidato. Link não entra (só presencial).
+// Colunas de UMA tabela, no modo por grupos ("Um local por tabela" ou
+// modalidade "Mista"): a data já está na linha DATA: acima dela, então a
+// coluna DATA nunca é necessária; HORÁRIO entra na tabela com horário por
+// candidato, e LINK entra apenas em grupo on-line com link por candidato.
 function colunasDoDia(dia){
   var cols=colunasBase();
   var temHora = dia.horarioModo!=='geral'
     && comNome(linhasDoDia(dia.id)).some(function(c){ return !!c.hora; });
   if(temHora) cols.push({k:'hora', t:'HORÁRIO'});
+  if(diaUsaLinkPorCandidato(dia)) cols.push({k:'link', t:'LINK'});
   return cols;
 }
 // Horário que vale para um candidato: o do dia, quando o dia usa horário único.
@@ -684,8 +711,14 @@ function avisosGrade(){
     if(c.email && c.email.indexOf('@')===-1)
       av.push({id:c.id, txt:'Linha '+n+quem+': o e-mail “'+c.email+'” não parece válido'
         + (estado.cols.email ? '.' : ' — marque a coluna E-mail para corrigir aqui.')});
-    if(estado.cols.link && !c.linkUrl.trim() && c.nome.trim())
+    if(!ehMista() && estado.cols.link && !c.linkUrl.trim() && c.nome.trim())
       av.push({id:c.id, txt:'Linha '+n+quem+': coluna Link ligada, mas esta linha está sem endereço.'});
+    if(ehMista() && c.diaId && c.nome.trim()){
+      var diaCand=diaPorId(c.diaId);
+      if(diaCand && diaUsaLinkPorCandidato(diaCand) && !c.linkUrl.trim()){
+        av.push({id:c.id, txt:'Linha '+n+quem+' ('+rotuloDia(indiceDoDia(diaCand.id))+'): grupo on-line com link por candidato, mas esta linha está sem endereço.'});
+      }
+    }
   });
 
   // não alocados: o documento simplesmente não os traz — precisa ser explícito
@@ -696,16 +729,23 @@ function avisosGrade(){
       +(sobrando.length>6?'…':'')+'.'});
   }
 
-  var porTabela=usaLocalPorTabela();
+  var porGrupo=usaGruposPorTabela();
+  var mista=ehMista();
   estado.dias.forEach(function(d,k){
     var rotulo=rotuloDia(k);
     var lista=comNome(linhasDoDia(d.id));
     if(!String(d.data||'').trim()) av.push({txt:rotulo+': sem data preenchida.'});
     else if(!lerDataBarra(d.data)) av.push({txt:rotulo+': a data “'+d.data+'” não está no formato dd/mm/aaaa.'});
     if(!lista.length){ av.push({txt:rotulo+' ('+(d.data||'sem data')+'): nenhum candidato — não será impresso.'}); return; }
-    if(porTabela){
-      if(!String(d.local||'').trim())    av.push({txt:rotulo+' ('+(d.data||'sem data')+'): local não preenchido — a linha LOCAL não sai para esta tabela.'});
-      if(!String(d.endereco||'').trim()) av.push({txt:rotulo+' ('+(d.data||'sem data')+'): endereço não preenchido — a linha ENDEREÇO não sai para esta tabela.'});
+    if(porGrupo){
+      if(!String(d.local||'').trim()) av.push({txt:rotulo+' ('+(d.data||'sem data')+'): local não preenchido — a linha LOCAL não sai para esta tabela.'});
+      if(diaEhOnline(d)){
+        if(!diaUsaLinkPorCandidato(d) && !String(d.link||'').trim())
+          av.push({txt:rotulo+' ('+(d.data||'sem data')+'): link da sala virtual não preenchido — a linha LINK não sai para esta tabela.'});
+      } else {
+        if(!String(d.endereco||'').trim())
+          av.push({txt:rotulo+' ('+(d.data||'sem data')+'): endereço não preenchido — a linha ENDEREÇO não sai para esta tabela.'});
+      }
     }
     if(d.horarioModo==='geral'){
       if(!String(d.horarioGeral||'').trim())
@@ -723,17 +763,41 @@ function avisosGrade(){
     }
   });
 
-  // Datas repetidas entre dias. Com um local por tabela, repetir a data é o
-  // normal (mesmo dia, outro local): só vale avisar quando local e endereço
-  // também são iguais — aí as duas tabelas poderiam ser uma só.
+  // Na modalidade mista, avisa se todos os grupos com candidatos ficaram com a
+  // mesma modalidade — evita esquecer de marcar algum grupo como On-line ou Presencial.
+  if(mista){
+    var ativosMista=diasComCandidatos();
+    if(ativosMista.length){
+      var temPres=ativosMista.some(function(d){ return !diaEhOnline(d); });
+      var temOn=ativosMista.some(function(d){ return diaEhOnline(d); });
+      if(temPres && !temOn)
+        av.push({txt:'A modalidade está como Mista, mas todos os grupos com candidatos estão como Presencial — confira se falta alterar algum grupo para On-line.'});
+      else if(temOn && !temPres)
+        av.push({txt:'A modalidade está como Mista, mas todos os grupos com candidatos estão como On-line — confira se falta alterar algum grupo para Presencial.'});
+    }
+  }
+
+  // Datas repetidas entre dias. Com grupos por tabela, repetir a data é o
+  // normal (mesmo dia, outro local ou outra modalidade): só vale avisar quando
+  // modalidade, local e endereço/link também coincidem — aí os dois grupos
+  // poderiam ser um só.
   var porData={};
   estado.dias.forEach(function(d,k){
     var v=String(d.data||'').trim();
     if(!v) return;
-    var chave = porTabela ? [v, normHeader(d.local), normHeader(d.endereco)].join('|') : v;
+    var chave;
+    if(porGrupo){
+      var modCh=modalidadeDoDia(d);
+      var destCh=diaEhOnline(d)
+        ? (diaUsaLinkPorCandidato(d) ? 'LINK_CAND' : normHeader(d.link))
+        : normHeader(d.endereco);
+      chave=[v, modCh, normHeader(d.local), destCh].join('|');
+    } else {
+      chave=v;
+    }
     if(porData[chave]!==undefined){
-      av.push({txt: porTabela
-        ? rotuloDia(k)+': data, local e endereço iguais aos do '+rotuloDia(porData[chave])+' — os dois grupos poderiam ser um só.'
+      av.push({txt: porGrupo
+        ? rotuloDia(k)+': data, '+(mista?'modalidade, ':'')+'local e '+(diaEhOnline(d)?'link':'endereço')+' iguais aos do '+rotuloDia(porData[chave])+' — os dois grupos poderiam ser um só.'
         : rotuloDia(k)+': a data '+v+' já é a do '+rotuloDia(porData[chave])+'.'});
     }
     else porData[chave]=k;
@@ -741,7 +805,7 @@ function avisosGrade(){
 
   // Dois grupos com o mesmo título deixariam o documento ambíguo — justamente
   // o que o título existe para evitar.
-  if(porTabela){
+  if(porGrupo){
     var porTitulo={};
     estado.dias.forEach(function(d,k){
       var t=normHeader(tituloDoGrupo(d,k));
@@ -785,7 +849,7 @@ function inputCel(campo, valor, largura, centro){
     +(centro?'text-align:center;':'')+'">';
 }
 
-function tabelaDoBloco(lista, mostrarHora){
+function tabelaDoBloco(lista, mostrarHora, mostrarLink){
   if(!lista.length){
     return '<p class="zona-vazia">nenhum candidato aqui — arraste uma linha para cá</p>';
   }
@@ -793,7 +857,7 @@ function tabelaDoBloco(lista, mostrarHora){
   h+='<thead><tr><th style="width:30px;"></th><th style="width:34px;">#</th><th style="width:96px;">Inscrição</th><th>Nome do estudante</th><th style="width:70px;">Nota</th>';
   if(estado.cols.reserva) h+='<th style="width:86px;">Reserva</th>';
   if(mostrarHora)         h+='<th style="width:112px;">Horário</th>';   // campo + botão 🕐
-  if(estado.cols.link)    h+='<th style="width:190px;">Link (texto e endereço)</th>';
+  if(mostrarLink)         h+='<th style="width:190px;">Link (texto e endereço)</th>';
   if(estado.cols.email)   h+='<th style="width:190px;">E-mail</th>';
   h+='<th style="width:60px;">Ações</th></tr></thead><tbody>';
   lista.forEach(function(c){
@@ -815,7 +879,7 @@ function tabelaDoBloco(lista, mostrarHora){
       h+='</select></td>';
     }
     if(mostrarHora) h+='<td>'+inputCel('hora', fmtHora(c.hora), '58px', true)+'</td>';
-    if(estado.cols.link){
+    if(mostrarLink){
       h+='<td>'+inputCel('linkTexto', c.linkTexto, '150px', false)
         +'<div style="height:4px;"></div>'+inputCel('linkUrl', c.linkUrl, '150px', false)+'</td>';
     }
@@ -829,26 +893,39 @@ function tabelaDoBloco(lista, mostrarHora){
 function renderQuadro(){
   normalizarOrdem();
   var h='';
+  var porGrupo=usaGruposPorTabela();
+  var mista=ehMista();
 
   estado.dias.forEach(function(d,k){
     var lista=linhasDoDia(d.id);
     var n=comNome(lista).length;
     var individual = d.horarioModo!=='geral';
+    var onlineDia = diaEhOnline(d);
+    var linkPorCand = diaUsaLinkPorCandidato(d);
     h+='<section class="bloco-dia" data-dia="'+d.id+'">';
-    // Com um local por tabela, o título do bloco é o do grupo e é editável
-    // (vem preenchido com "Grupo N"); sem a opção, segue o "1º dia" fixo.
-    var tituloBloco = usaLocalPorTabela()
+    // Com grupos por tabela ("Um local por tabela" ou "Mista"), o título do
+    // bloco é o do grupo e é editável (vem preenchido com "Grupo N"); sem a
+    // opção, segue o "1º dia" fixo.
+    var tituloBloco = porGrupo
       ? '<label class="campo-vert p18-titulo-grupo">título do grupo'
         +'<input type="text" class="p18TituloDia" data-dia="'+d.id+'" value="'+esc(tituloDoGrupo(d,k))+'">'
         +'</label>'
       : '<p class="bloco-dia-tit">'+rotuloDia(k)+'</p>';
+    var seletorMod = mista
+      ? '<label class="campo-vert">modalidade'
+        +'<select class="p18ModDia" data-dia="'+d.id+'">'
+        +'<option value="Presencial"'+(onlineDia?'':' selected')+'>Presencial</option>'
+        +'<option value="On-line"'+(onlineDia?' selected':'')+'>On-line</option>'
+        +'</select></label>'
+      : '';
     h+='<div class="bloco-dia-cab">'
       +tituloBloco
       +'<label class="campo-vert campo-data">data'
       +'<input type="text" class="p18DataDia" data-dia="'+d.id+'" value="'+esc(d.data)+'" placeholder="Ex: 30/07/2026">'
       +'</label>'
+      +seletorMod
       +'<span class="bloco-dia-qtd">'+n+' candidato'+(n===1?'':'s')+'</span>'
-      +'<span class="bloco-dia-acoes"><button type="button" class="link-btn p18DiaAct" data-a="desfazer" data-dia="'+d.id+'" title="Devolve os candidatos para “A atribuir”">Desfazer '+(usaLocalPorTabela()?'grupo':'dia')+'</button></span>'
+      +'<span class="bloco-dia-acoes"><button type="button" class="link-btn p18DiaAct" data-a="desfazer" data-dia="'+d.id+'" title="Devolve os candidatos para “A atribuir”">Desfazer '+(porGrupo?'grupo':'dia')+'</button></span>'
       +'</div>';
 
     h+='<div class="bloco-dia-horarios">'
@@ -865,20 +942,36 @@ function renderQuadro(){
     }
     h+='</div>';
 
-    // Um local por tabela: local e endereço desta tabela, logo abaixo dos
-    // horários. O endereço aceita Enter, como o campo único do passo 3.
-    if(usaLocalPorTabela()){
-      h+='<div class="bloco-dia-horarios p18-local-tabela">'
-        +'<label class="campo-vert">local'
-        +'<input type="text" class="p18LocalDia" data-dia="'+d.id+'" value="'+esc(d.local)+'" placeholder="Ex: Secretaria da 1ª Vara Cível">'
-        +'</label>'
-        +'<label class="campo-vert">endereço'
-        +'<textarea class="p18EnderecoDia" data-dia="'+d.id+'" placeholder="Ex: Fórum da Comarca, 1º andar, Rua Fulano de Tal, nº 100, Curitiba/PR — Enter passa para a linha de baixo">'+esc(d.endereco)+'</textarea>'
-        +'</label>'
-        +'</div>';
+    // Grupos por tabela: local + endereço (presencial) OU local + link (on-line).
+    if(porGrupo){
+      if(!onlineDia){
+        h+='<div class="bloco-dia-horarios p18-local-tabela">'
+          +'<label class="campo-vert">local'
+          +'<input type="text" class="p18LocalDia" data-dia="'+d.id+'" value="'+esc(d.local)+'" placeholder="Ex: Secretaria da 1ª Vara Cível">'
+          +'</label>'
+          +'<label class="campo-vert">endereço'
+          +'<textarea class="p18EnderecoDia" data-dia="'+d.id+'" placeholder="Ex: Fórum da Comarca, 1º andar, Rua Fulano de Tal, nº 100, Curitiba/PR — Enter passa para a linha de baixo">'+esc(d.endereco)+'</textarea>'
+          +'</label>'
+          +'</div>';
+      } else {
+        h+='<div class="bloco-dia-horarios">'
+          +'<label class="campo-vert" style="flex:1 1 200px;">local'
+          +'<input type="text" class="p18LocalDia" data-dia="'+d.id+'" value="'+esc(d.local)+'" placeholder="Ex: Microsoft Teams" style="width:100%;">'
+          +'</label>'
+          +'<span style="width:1px;align-self:stretch;background:var(--paper-dark);"></span>'
+          +'<label class="campo-check"><input type="radio" name="linkmodo_'+d.id+'" class="p18ModoLink" data-dia="'+d.id+'" value="unico"'+(linkPorCand?'':' checked')+'> link único</label>';
+        if(!linkPorCand){
+          h+='<label class="campo-vert" style="flex:1.6 1 260px;">link da sala virtual'
+            +'<input type="text" class="p18LinkDia" data-dia="'+d.id+'" value="'+esc(d.link)+'" placeholder="Ex: https://teams.microsoft.com/l/meetup-join/..." style="width:100%;">'
+            +'</label>';
+        }
+        h+='<span style="width:1px;align-self:stretch;background:var(--paper-dark);"></span>'
+          +'<label class="campo-check"><input type="radio" name="linkmodo_'+d.id+'" class="p18ModoLink" data-dia="'+d.id+'" value="candidato"'+(linkPorCand?' checked':'')+'> um link por candidato</label>'
+          +'</div>';
+      }
     }
 
-    h+='<div class="bloco-dia-corpo">'+tabelaDoBloco(lista, individual)+'</div>';
+    h+='<div class="bloco-dia-corpo">'+tabelaDoBloco(lista, individual, mista ? linkPorCand : !!estado.cols.link)+'</div>';
     h+='</section>';
   });
 
@@ -888,7 +981,7 @@ function renderQuadro(){
     +'<p class="bloco-dia-tit">A atribuir</p>'
     +'<span class="bloco-dia-qtd">'+comNome(sobra).length+' candidato(s) sem data</span>'
     +'</div>'
-    +'<div class="bloco-dia-corpo">'+tabelaDoBloco(sobra, false)+'</div>'
+    +'<div class="bloco-dia-corpo">'+tabelaDoBloco(sobra, false, !mista && !!estado.cols.link)+'</div>'
     +'</section>';
 
   if(!estado.cands.length){
@@ -900,6 +993,7 @@ function renderQuadro(){
   atualizarAvisos();
   atualizarDraftNota();
   atualizarResumoAlocacao();
+  atualizarAvisoLink();
 }
 
 function ligarEventosDoQuadro(){
@@ -912,8 +1006,17 @@ function ligarEventosDoQuadro(){
     // A máscara entra ANTES dos ouvintes de estado: assim o commit já lê o valor
     // formatado ("1400" -> "14h00"), e não o que estava na tela antes dela.
     if(inp.dataset.f==='hora'){ ativarMascaraHora(inp); ativarBotaoRelogio(inp, true); }
-    inp.addEventListener('input', function(){ commitCampo(inp); atualizarAvisos(); });
-    inp.addEventListener('change', function(){ commitCampo(inp); normalizarExibicao(inp); atualizarAvisos(); });
+    inp.addEventListener('input', function(){
+      commitCampo(inp);
+      atualizarAvisos();
+      if(inp.dataset.f==='linkUrl') atualizarAvisoLink();
+    });
+    inp.addEventListener('change', function(){
+      commitCampo(inp);
+      normalizarExibicao(inp);
+      atualizarAvisos();
+      if(inp.dataset.f==='linkUrl') atualizarAvisoLink();
+    });
   });
   Array.prototype.forEach.call(q.querySelectorAll('.p18Sel'), function(sel){
     sel.addEventListener('change', function(){ commitCampo(sel); atualizarAvisos(); });
@@ -961,15 +1064,33 @@ function ligarEventosDoQuadro(){
       atualizarResumoAlocacao();
     });
   });
-  // local e endereço por tabela: só estado e avisos, sem redesenhar (foco)
-  Array.prototype.forEach.call(q.querySelectorAll('.p18LocalDia, .p18EnderecoDia'), function(el){
+  // local, endereço e link por tabela: só estado e avisos, sem redesenhar (foco)
+  Array.prototype.forEach.call(q.querySelectorAll('.p18LocalDia, .p18EnderecoDia, .p18LinkDia'), function(el){
     el.addEventListener('input', function(){
       var d=diaPorId(Number(el.dataset.dia));
       if(!d) return;
       if(el.classList.contains('p18LocalDia')) d.local=el.value;
-      else d.endereco=el.value;
+      else if(el.classList.contains('p18EnderecoDia')) d.endereco=el.value;
+      else d.link=el.value;
       atualizarAvisos();
       atualizarResumoAlocacao();
+      atualizarAvisoLink();
+    });
+  });
+  Array.prototype.forEach.call(q.querySelectorAll('.p18ModDia'), function(sel){
+    sel.addEventListener('change', function(){
+      var d=diaPorId(Number(sel.dataset.dia));
+      if(!d) return;
+      d.modalidade=normalizarModalidadeGrupo(sel.value);
+      renderQuadro();
+    });
+  });
+  Array.prototype.forEach.call(q.querySelectorAll('.p18ModoLink'), function(r){
+    r.addEventListener('change', function(){
+      var d=diaPorId(Number(r.dataset.dia));
+      if(!d || !r.checked) return;
+      d.linkModo = r.value==='candidato' ? 'candidato' : 'unico';
+      renderQuadro();
     });
   });
   // Título do grupo: digitar o próprio "Grupo N" (o automático daquela
@@ -1055,11 +1176,11 @@ function atualizarAvisos(){
   var reais=comNome(estado.cands);
   var ah='';
   if(av.length){
-    ah='<div class="notice-banner warn" style="margin-left:0;"><strong>'+av.length+' ponto(s) para conferir — nada foi alterado automaticamente:</strong>'
+    ah='<div class="notice-banner warn"><strong>'+av.length+' ponto(s) para conferir — nada foi alterado automaticamente:</strong>'
       +'<ul class="warn-list" style="color:var(--ink-soft);">'
       +av.map(function(a){ return '<li>'+esc(a.txt)+'</li>'; }).join('')+'</ul></div>';
   } else if(reais.length){
-    ah='<div class="notice-banner ok" style="margin-left:0;">Nenhuma inconsistência encontrada nos '+reais.length+' convocados.</div>';
+    ah='<div class="notice-banner ok">Nenhuma inconsistência encontrada nos '+reais.length+' convocados.</div>';
   }
   $('p18Avisos').innerHTML=ah;
 
@@ -1067,7 +1188,7 @@ function atualizarAvisos(){
   var comEmail=reais.filter(function(c){ return c.email.indexOf('@')>0; }).length;
   var alocados=reais.filter(function(c){ return c.diaId; }).length;
   $('p18Resumo').textContent = reais.length
-    ? (reais.length+' convocado(s) · '+alocados+' alocado(s) em '+estado.dias.length+' dia(s) · '
+    ? (reais.length+' convocado(s) · '+alocados+' alocado(s) em '+estado.dias.length+' '+(usaGruposPorTabela()?'grupo(s)':'dia(s)')+' · '
        +cotistas+' com reserva · '+comEmail+' com e-mail'
        + (estado.descartados ? ' · '+estado.descartados+' reprovado(s) descartado(s)' : ''))
     : '';
@@ -1083,17 +1204,30 @@ function atualizarResumoAlocacao(){
     el.innerHTML='Nenhum candidato alocado ainda — volte ao passo 2 e crie ao menos uma data de entrevista.';
     return;
   }
-  var porTabela=usaLocalPorTabela();
+  var porGrupo=usaGruposPorTabela();
+  var mista=ehMista();
   var partes=dias.map(function(d){
     var n=comNome(linhasDoDia(d.id)).length;
     var hora = d.horarioModo==='geral'
       ? (String(d.horarioGeral||'').trim() || 'horário a definir')
       : 'horário por candidato';
-    return (porTabela ? '<strong>'+esc(tituloDoGrupo(d, indiceDoDia(d.id)))+'</strong> · ' : '')
+    var detalheGrupo = '';
+    if(porGrupo){
+      detalheGrupo = ' · ' + esc(String(d.local||'').trim() || 'local a definir');
+      if(mista && diaEhOnline(d)){
+        detalheGrupo += ' · ' + (diaUsaLinkPorCandidato(d)
+          ? 'link por candidato'
+          : (String(d.link||'').trim() ? 'link único preenchido' : 'link a definir'));
+      }
+    }
+    return (porGrupo ? '<strong>'+esc(tituloDoGrupo(d, indiceDoDia(d.id)))+'</strong>'
+              + (mista ? ' ('+esc(modalidadeDoDia(d))+')' : '') + ' · ' : '')
       + '<strong>'+esc(d.data||'sem data')+'</strong> — '+n+' candidato(s), '+esc(hora)
-      + (porTabela ? ' · '+esc(String(d.local||'').trim() || 'local a definir') : '');
+      + detalheGrupo;
   });
-  var formato = porTabela
+  var formato = mista
+    ? 'Modalidade mista: cada grupo sai com o título dele e o próprio conjunto DATA, HORÁRIO, LOCAL e ENDEREÇO (presencial) ou LINK (on-line), separado do seguinte por uma linha, na ordem do passo 2.'
+    : porGrupo
     ? 'Um local por tabela: cada grupo sai com o título dele e as próprias linhas DATA, HORÁRIO, LOCAL e ENDEREÇO acima da tabela, separado do seguinte por uma linha, na ordem do passo 2.'
     : (dias.length===1 && dias[0].horarioModo==='geral')
     ? 'A data e o horário serão impressos acima da tabela, como nas convocações já expedidas.'
@@ -1320,9 +1454,12 @@ function escreverCamposDoc(){
 /* Grafia da modalidade: o rascunho pode ter sido salvo quando o dropdown ainda
    escrevia "Online". Normaliza para o que a ferramenta publica hoje. */
 function normalizarModalidade(v){
-  return /on\s*-?\s*line/i.test(String(v||'')) ? 'On-line' : 'Presencial';
+  var s=String(v||'');
+  if(/mist/i.test(s)) return 'Mista';
+  return /on\s*-?\s*line/i.test(s) ? 'On-line' : 'Presencial';
 }
 function ehOnline(){ return normalizarModalidade(estado.doc.modalidade) === 'On-line'; }
+function ehMista(){  return normalizarModalidade(estado.doc.modalidade) === 'Mista'; }
 
 /* Cada convocado pode ter o seu próprio link (coluna Link do passo 2). Quando
    essa coluna está ligada, o link único do passo 3 não existe — seria uma
@@ -1330,14 +1467,17 @@ function ehOnline(){ return normalizarModalidade(estado.doc.modalidade) === 'On-
 function usaLinkPorCandidato(){ return !!estado.cols.link; }
 
 /* Mostra apenas os campos que fazem sentido na modalidade escolhida:
-   presencial tem Endereço, on-line tem LINK (quando o link não é por candidato).
-   A coluna Link do passo 2 também é exclusiva do on-line — no presencial não há
-   sala virtual para apontar. Desligá-la não apaga os links já digitados: eles
-   continuam guardados e voltam a aparecer se a modalidade voltar para on-line. */
+   presencial tem Endereço, on-line tem LINK (quando o link não é por candidato),
+   e mista leva modalidade, local e endereço/link para cada grupo do passo 2.
+   A coluna Link global do passo 2 é exclusiva do on-line — no presencial não há
+   sala virtual e na mista cada grupo on-line escolhe se quer link único ou por
+   candidato. Desligá-la não apaga os links já digitados: eles continuam
+   guardados e voltam a aparecer se a modalidade voltar para on-line. */
 function aplicarModalidade(){
   var sel=$('p18F_modalidade');
   if(sel) estado.doc.modalidade=normalizarModalidade(sel.value);
   var online=ehOnline();
+  var mista=ehMista();
 
   var colLink=$('p18CampoColLink');
   if(colLink) colLink.style.display = online ? '' : 'none';
@@ -1347,20 +1487,36 @@ function aplicarModalidade(){
     renderQuadro();
   }
 
-  // "Um local por tabela" só existe no presencial; no on-line a caixa some, mas
-  // a marcação e o que foi digitado em cada tabela continuam guardados.
+  // "Um local por tabela" só existe no presencial; na mista os grupos já têm
+  // local/modalidade próprios. A marcação fica guardada se voltar ao presencial.
   var campoLocTab=$('p18CampoLocalTabela');
-  if(campoLocTab) campoLocTab.style.display = online ? 'none' : '';
-  var porTabela=usaLocalPorTabela();
+  if(campoLocTab) campoLocTab.style.display = (!online && !mista) ? '' : 'none';
 
-  // Com um local por tabela, Local e Endereço únicos dariam uma segunda fonte
+  // No painel "Nova data", o seletor de modalidade do grupo só aparece na mista.
+  var campoNovaMod=$('p18CampoNovaMod');
+  if(campoNovaMod) campoNovaMod.style.display = mista ? 'flex' : 'none';
+
+  var porGrupo=usaGruposPorTabela();
+
+  // Com grupos por tabela, Local/Endereço/Link únicos dariam uma segunda fonte
   // para a mesma informação: saem da tela e uma nota explica onde ela está.
   var campoLocal=$('p18CampoLocal'), notaLocTab=$('p18NotaLocalTabela');
-  if(campoLocal) campoLocal.style.display = porTabela ? 'none' : '';
-  if(notaLocTab) notaLocTab.style.display = porTabela ? '' : 'none';
+  if(campoLocal) campoLocal.style.display = porGrupo ? 'none' : '';
+  if(notaLocTab){
+    notaLocTab.style.display = porGrupo ? '' : 'none';
+    if(mista){
+      notaLocTab.innerHTML = '<strong>Modalidade mista está selecionada (passo 2).</strong> '
+        + 'O título, a modalidade (Presencial ou On-line), o local e o endereço ou link de cada grupo são preenchidos no bloco dele, no passo 2. '
+        + 'Os campos únicos de Local, Endereço e Link ficam guardados, mas não entram no documento enquanto a modalidade for mista.';
+    } else if(porGrupo){
+      notaLocTab.innerHTML = '<strong>Um local por tabela está ligado (passo 2).</strong> '
+        + 'O título, o local e o endereço de cada grupo são preenchidos no bloco dele, no passo 2. '
+        + 'O Local e o Endereço únicos ficam guardados, mas não entram no documento enquanto a opção estiver marcada.';
+    }
+  }
 
   var campoEnd=$('p18CampoEndereco'), campoLink=$('p18CampoLink');
-  if(campoEnd)  campoEnd.style.display  = (online || porTabela) ? 'none' : '';
+  if(campoEnd)  campoEnd.style.display  = (online || porGrupo) ? 'none' : '';
   if(campoLink) campoLink.style.display = (online && !usaLinkPorCandidato()) ? '' : 'none';
   atualizarAvisoLink();
 }
@@ -1371,6 +1527,25 @@ function aplicarModalidade(){
 function atualizarAvisoLink(){
   var box=$('p18AvisoLink');
   if(!box) return;
+  if(ehMista()){
+    var pend=[];
+    diasComCandidatos().forEach(function(d){
+      if(!diaEhOnline(d)) return;
+      var rot=rotuloDia(indiceDoDia(d.id));
+      if(diaUsaLinkPorCandidato(d)){
+        var sem=comNome(linhasDoDia(d.id)).filter(function(c){ return !String(c.linkUrl||'').trim(); }).length;
+        if(sem) pend.push(rot+': '+sem+' candidato(s) sem link');
+      } else if(!String(d.link||'').trim()){
+        pend.push(rot+': link da sala virtual em branco');
+      }
+    });
+    box.style.display = pend.length ? '' : 'none';
+    if(pend.length){
+      box.innerHTML = '<strong>Grupo(s) on-line sem link da sala (passo 2):</strong> '
+        + esc(pend.join('; ')) + '. Preencha no bloco correspondente no passo 2 antes de gerar o documento.';
+    }
+    return;
+  }
   var campo=$('p18F_link');
   var temLink=String((campo ? campo.value : estado.doc.link)||'').trim() !== '';
   var faltando = ehOnline() && !usaLinkPorCandidato() && !temLink;
@@ -1400,7 +1575,7 @@ function atualizarDraftNota(){
   var n=comNome(estado.cands).length;
   var pend=comNome(naoAlocados()).length;
   el.textContent = n
-    ? (n+' convocado'+(n===1?'':'s')+' · '+estado.dias.length+' dia(s)'
+    ? (n+' convocado'+(n===1?'':'s')+' · '+estado.dias.length+' '+(usaGruposPorTabela()?'grupo(s)':'dia(s)')
        +(pend?(' · '+pend+' a atribuir'):''))
     : 'nada preenchido ainda';
 }
@@ -1566,26 +1741,31 @@ function conteudoHtml(lh, lhCel, paraAthos){
   function comFolga(tab){ return (paraAthos && tab) ? vazio+tab+vazio : tab; }
   var dias=diasComCandidatos();
 
-  if(usaLocalPorTabela()){
-    // Um local por tabela: cada tabela leva acima dela o seu conjunto completo
-    // DATA / HORÁRIO / LOCAL / ENDEREÇO — mesmo quando a data e o horário se
-    // repetem entre as tabelas, para que cada grupo se leia sozinho.
+  if(usaGruposPorTabela()){
+    // Grupos por tabela ("Um local por tabela" ou modalidade "Mista"): cada
+    // tabela leva acima dela o seu conjunto completo DATA / HORÁRIO / LOCAL /
+    // ENDEREÇO (presencial) ou LINK (on-line, quando não for por candidato) —
+    // mesmo quando data e horário se repetem, para que cada grupo se leia sozinho.
     // Abre com o título do grupo (negrito, à esquerda, como as etiquetas) e,
-    // do segundo em diante, uma linha horizontal separa um grupo do anterior:
-    // só com as linhas DATA/LOCAL, no papel não ficava claro qual local era de
-    // qual tabela. A linha é um <hr> de verdade porque o Athos descarta o
-    // atributo style — uma borda feita por CSS sumiria na colagem.
+    // do segundo em diante, uma linha horizontal <hr> separa um grupo do anterior
+    // (o Athos descarta o atributo style, mas preserva a tag <hr>).
     var P_GRUPO='margin:0 0 4pt;text-align:left;font-weight:bold;'+corpoCss(lh||LH_DOC);
     dias.forEach(function(dia, i){
       if(i>0) h+='<hr style="border:0;border-top:1pt solid #000000;height:0;margin:0 0 14pt;">';
+      var modDia=modalidadeDoDia(dia);
+      var onlineDia=(modDia==='On-line');
       h+='<p style="'+P_GRUPO+'">'+neg(esc(rotuloDia(indiceDoDia(dia.id)).toUpperCase()))+'</p>';
       h+=linha('DATA:', esc(dia.data||'__/__/____'));
       if(dia.horarioModo==='geral' && String(dia.horarioGeral||'').trim())
         h+=linha('HORÁRIO:', esc(dia.horarioGeral.trim()));
       if(String(dia.local||'').trim())
-        h+=linha('LOCAL:', esc(normalizarModalidade(d.modalidade))+' | '+esc(comPontoFinal(dia.local)));
-      if(String(dia.endereco||'').trim())
+        h+=linha('LOCAL:', esc(modDia)+' | '+esc(comPontoFinal(dia.local)));
+      if(!onlineDia && String(dia.endereco||'').trim())
         h+=linha('ENDEREÇO:', enderecoHtml(dia.endereco));
+      if(onlineDia && !diaUsaLinkPorCandidato(dia) && String(dia.link||'').trim()){
+        var lkDia=String(dia.link).trim();
+        h+=linha('LINK:', '<a href="'+esc(comHttp(lkDia))+'" style="color:#0563c1;text-decoration:underline;">'+esc(lkDia)+'</a>');
+      }
       h+=comFolga(tabelaHtml(lhCel, comNome(linhasDoDia(dia.id)), colunasDoDia(dia), paraAthos));
     });
     if(!dias.length) h+=respiro;
@@ -1670,13 +1850,20 @@ function gerarDocumento(){
   if(!String(d.sei).trim())      faltando.push('protocolo SEI');
   if(!String(d.unidade).trim())  faltando.push('nome da unidade');
   var diasDoc=diasComCandidatos();
-  var porTabela=usaLocalPorTabela();
-  var unidadeDia = porTabela ? 'grupo(s)' : 'dia(s) de entrevista';
-  if(porTabela){
+  var porGrupo=usaGruposPorTabela();
+  var unidadeDia = porGrupo ? 'grupo(s)' : 'dia(s) de entrevista';
+  if(porGrupo){
     var semLocal=diasDoc.filter(function(x){ return !String(x.local||'').trim(); }).length;
     if(semLocal) faltando.push(semLocal+' grupo(s) sem local (passo 2)');
-    var semEnd=diasDoc.filter(function(x){ return !String(x.endereco||'').trim(); }).length;
-    if(semEnd) faltando.push(semEnd+' grupo(s) sem endereço (passo 2)');
+    var semEnd=diasDoc.filter(function(x){ return !diaEhOnline(x) && !String(x.endereco||'').trim(); }).length;
+    if(semEnd) faltando.push(semEnd+' grupo(s) presencial(is) sem endereço (passo 2)');
+    var semLinkG=diasDoc.filter(function(x){ return diaEhOnline(x) && !diaUsaLinkPorCandidato(x) && !String(x.link||'').trim(); }).length;
+    if(semLinkG) faltando.push(semLinkG+' grupo(s) on-line sem link da sala (passo 2)');
+    var semLinkC=diasDoc.filter(function(x){
+      return diaEhOnline(x) && diaUsaLinkPorCandidato(x)
+        && comNome(linhasDoDia(x.id)).some(function(c){ return !String(c.linkUrl||'').trim(); });
+    }).length;
+    if(semLinkC) faltando.push(semLinkC+' grupo(s) on-line com candidato sem link (passo 2)');
   } else if(!String(d.local).trim()){
     faltando.push('local');
   }
@@ -2099,6 +2286,9 @@ function importarRascunho(file){
           if(x.local) nd.local=x.local;           // "Um local por tabela" (v3.25)
           if(x.endereco) nd.endereco=x.endereco;
           if(x.titulo) nd.titulo=x.titulo;        // título editado do grupo (v3.25.1)
+          if(x.modalidade) nd.modalidade=normalizarModalidadeGrupo(x.modalidade); // "Mista" (v3.34)
+          if(x.linkModo) nd.linkModo=(x.linkModo==='candidato'?'candidato':'unico');
+          if(x.link) nd.link=x.link;
           mapaDia[x.id]=nd.id;
           estado.dias.push(nd);
         });
@@ -2246,5 +2436,20 @@ function iniciar(){
 // em vez de esperar por um evento que não virá mais.
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', iniciar);
 else iniciar();
+
+// Exposto para testes automatizados e depuração (mesmo padrão das demais ferramentas).
+window.__P18_TEST__={
+  estado:estado, novoDia:novoDia, novoCand:novoCand,
+  normalizarModalidade:normalizarModalidade, normalizarModalidadeGrupo:normalizarModalidadeGrupo,
+  ehOnline:ehOnline, ehMista:ehMista, usaLocalPorTabela:usaLocalPorTabela, usaGruposPorTabela:usaGruposPorTabela,
+  modalidadeDoDia:modalidadeDoDia, diaEhOnline:diaEhOnline, diaUsaLinkPorCandidato:diaUsaLinkPorCandidato,
+  colunasDoDia:colunasDoDia, avisosGrade:avisosGrade, conteudoHtml:conteudoHtml,
+  gerarDocumento:gerarDocumento, montarBlocosAthos:montarBlocosAthos,
+  aplicarModalidade:aplicarModalidade, renderQuadro:renderQuadro,
+  exportarDadosRascunho:function(){
+    lerCamposDoc();
+    return { ferramenta:'ponto18', versao:2, cols:estado.cols, doc:estado.doc, dias:estado.dias, cands:estado.cands };
+  }
+};
 
 })();

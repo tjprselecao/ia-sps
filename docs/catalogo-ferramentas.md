@@ -127,13 +127,19 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
   - Cada tabela vira um **grupo** (v3.25.1). O título é editável no cabeçalho do bloco (`p18TituloDia`) e vem preenchido com "Grupo N". Com `dia.titulo` vazio, vale o automático (`tituloAutomatico`/`tituloDoGrupo`/`rotuloDia`), que acompanha a ordem; um título editado fica fixo. Há aviso para título repetido.
   - No documento, cada grupo abre com o título em maiúsculas e negrito, à esquerda. Do segundo grupo em diante, um `<hr>` o separa do anterior; é uma tag de verdade porque o Athos descarta `style`.
   - Data repetida não gera alerta; o aviso só aparece quando data, local e endereço coincidem.
-  - A modalidade on-line desativa a opção sem apagar a marcação. Veio de um pedido real: os 5 primeiros no gabinete e os demais na secretaria, no mesmo dia e horário.
+  - A modalidade on-line ou mista oculta a opção sem apagar a marcação. Veio de um pedido real: os 5 primeiros no gabinete e os demais na secretaria, no mesmo dia e horário.
+- **Modalidade mista — presencial e on-line** (v3.34; `estado.doc.modalidade === 'Mista'`, `ehMista` / `usaGruposPorTabela`):
+  - cada tabela vira um grupo com título editável ("Grupo 1", "Grupo 2"…), seletor de modalidade próprio (Presencial ou On-line, inclusive na barra de criação de data `#p18NovaMod`) e horários independentes;
+  - grupo **Presencial** traz Local e Endereço; grupo **On-line** traz Local (plataforma) e escolhe entre `linkModo: 'unico'` (campo `link` impresso na linha `LINK:` acima da tabela) ou `linkModo: 'candidato'` (coluna `LINK` exibida apenas na tabela daquele grupo);
+  - no Passo 3, Local, Endereço e Link únicos ficam ocultos e guardados; Observações seguem únicas no fim do documento e o Passo 6 gera a lista única de e-mails;
+  - gera aviso para grupo on-line sem link, candidato sem link em grupo individual, grupos duplicados (mesma data, modalidade, local e endereço/link) e modalidade mista cujos grupos ficaram todos presenciais ou todos on-line.
+- Expõe `window.__P18_TEST__` para testes automatizados.
 
 **Saídas**
 - Documento com logotipo (PDF por impressão).
 - 7 blocos do Athos (os blocos 2 a 4 em texto puro, `BLOCOS_TEXTO_PURO`). No bloco 5 (conteúdo), `conteudoHtml(…, paraAthos)` põe `border="1" cellspacing="0" cellpadding="4"` na tabela, porque o Athos apaga o `style`. O bloco também ganha parágrafos vazios antes da frase de abertura, antes do miolo (DATA:), antes e depois de cada tabela (`comFolga`) e no fim (v3.30.1). O PDF do passo 4 não usa nada disso.
 - Lista de e-mails separada por `; ` e assunto do e-mail.
-- Rascunho .json (`ponto18`, **versao 2**, com migração da 1). É a referência de rascunho. Desde a v3.25, os dias levam `local`/`endereco` (e `titulo`, na v3.25.1) e o `doc` leva `localPorTabela`; um rascunho antigo abre com a opção desligada.
+- Rascunho .json (`ponto18`, **versao 2**, com migração da 1). É a referência de rascunho. Desde a v3.25, os dias levam `local`/`endereco` (e `titulo`, na v3.25.1; `modalidade`/`linkModo`/`link`, na v3.34) e o `doc` leva `localPorTabela`; rascunhos antigos abrem sem esses campos (padrão Presencial e link único).
 
 **Referências para reaproveitar:** `ativarBotaoCalendario`, `ativarBotaoRelogio`, `embrulharComBotao`, `interpretarHora`/`fmtHora`, `copiarConteudoEm`.
 
@@ -151,10 +157,10 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 - A reserva da Tabela 2 prevalece sobre a da Tabela 1. Os códigos 2.1.x vêm de `mapReserva`, sobre `TJPRCore.reconhecerReserva` (o reconhecimento único do portal).
 - **Ordem de cotas e Decreto nº 527/2026** (desde a v3.33; `calcularClassificacaoCotas`, sobre `TJPRCore.compararRegrasChamamento`):
   - reconstrói a lista de mérito de todos os classificados (nota final decrescente, desempate pela data de nascimento; sem data, mantém a ordem de entrada e avisa se houver empate envolvendo cotista) e compara a classificação com o **Decreto nº 527/2026** (`decreto527`), com a **regra original da Decisão 11697384** (`original`) e com a **ordem de entrada** (`entrada`), aplicando depois a quantidade máxima (`maxNum`);
-  - quando o Decreto nº 527/2026 alterar posições (§ 11 indígena → negros; § 12 sem indígenas nem negros → PcD → ampla), exibe o alerta detalhado em `#p20RegraCotasWrap` (`.regra-cotas-box`), deixa a **Classificação ajustada (Decreto nº 527/2026)** selecionada por padrão e permite alternar na hora para a **Regra original** (e também para a **Ordem original da Tabela 1 / informada**, quando a entrada divergia da Decisão 11697384 — por exemplo, cotista identificado só na Tabela 2);
-  - se o Decreto 527 não alterar nada mas a entrada divergir da sequência de cotas (ex.: Fábrica omitiu cota de candidato ou lista manual veio por mérito), alerta e oferece alternar entre a ordem corrigida pelas cotas e a ordem original de entrada;
+  - quando o Decreto nº 527/2026 alterar posições (§ 11 indígena → negros; § 12 sem indígenas nem negros → PcD → ampla), detalha as reversões e alterações no próprio selo `#p20StampWrap` (`.warn-list`), deixa a **Classificação ajustada (Decreto nº 527/2026)** selecionada por padrão na barra `#p20RegraCotasWrap` (`.upload-panel` + `.link-btn`/`.link-btn.forte`) e permite alternar na hora para a **Regra original** (e também para a **Ordem original da Tabela 1 / informada**, quando a entrada divergia da Decisão 11697384 — por exemplo, cotista identificado só na Tabela 2);
+  - se o Decreto 527 não alterar nada mas a entrada divergir da sequência de cotas (ex.: Fábrica omitiu cota de candidato ou lista manual veio por mérito), alerta no selo e oferece na barra alternar entre a ordem corrigida pelas cotas e a ordem original de entrada;
   - candidatos posicionados em vaga VS (`2.1.4`) geram lembrete de que a cota vale apenas para Ensino Médio; candidatos fora do limite máximo cuja reserva não pôde ser conferida geram aviso; eventual caso de § 13 apenas alerta, sem reordenar;
-  - linhas que mudaram de posição ganham destaque amarelo (`.cota-ajustada`) **só na tela**, nunca na cópia nem no CSV.
+  - linhas que mudaram de posição ganham destaque azul-petróleo claro (`.cota-ajustada`, `#e9f5f6`) **só na tela**, nunca na cópia nem no CSV.
 - A coluna RESERVA só é suprimida quando está comprovadamente vazia na classificação selecionada (recalculada dinamicamente ao alternar a regra).
 - **Modo manual:**
   - aceita texto colado (PDF, Excel ou Word) ou digitação linha a linha;
@@ -253,7 +259,7 @@ As três ferramentas compartilham utilitários copiados (`semAcento`, `chaveNome
 **Regras**
 - O edital é lido por blocos de proximidade vertical (`reconhecerEdital`). A nota final é o decimal mais à direita.
 - A **ordem de chamamento** (Decisão 11697384 + **Decreto nº 527/2026**, desde a v3.33) é montada por `montarChamamento` e `compararChamamento` sobre `TJPRCore.ORDEM_VAGAS` e `TJPRCore.compararRegrasChamamento` (com `vsVale: false`), conforme [`dominio.md`](dominio.md).
-- Quando as reversões entre cotas (§ 11 / § 12) alteram alguma posição, `#rhRegraCotasWrap` (`.regra-cotas-box`) exibe o alerta com cada vaga revertida (mostrada também em `Vaga (tipo)`, ex.: `3 — Negros → PcD (§ 12)`), aplica a **Classificação ajustada (Decreto nº 527/2026)** por padrão, destaca na tela as linhas alteradas (`.cota-ajustada`, fora do CSV) e permite alternar para a **Regra original (sem reversão entre cotas)** (com confirmação se houver edições manuais na tabela). Falta de candidatos na Ampla com cotistas restantes (§ 13) gera apenas alerta, sem reordenar.
+- Quando as reversões entre cotas (§ 11 / § 12) alteram alguma posição, o selo `#stampWrap` lista cada vaga revertida (mostrada também em `Vaga (tipo)`, ex.: `3 — Negros → PcD (§ 12)`) e cada posição alterada, a barra `#rhRegraCotasWrap` (`.upload-panel` + `.link-btn`/`.link-btn.forte`) mantém a **Classificação ajustada (Decreto nº 527/2026)** selecionada por padrão com troca imediata para a **Regra original (sem reversão entre cotas)** (com confirmação se houver edições manuais na tabela), e as linhas alteradas recebem destaque azul-petróleo claro na tela (`.cota-ajustada`, fora do CSV). Falta de candidatos na Ampla com cotistas restantes (§ 13) gera apenas alerta no selo, sem reordenar.
 - O cruzamento é por `chaveNome`, com aproximação controlada (`acharAproximado`).
 - As cotas S/N vêm da **modalidade** da Lista (`modalidadeParaCotas`, sobre `TJPRCore.reconhecerReserva`). VS é forçado para "N".
 - O CPF é completado com zeros e o telefone fixo recebe o celular.

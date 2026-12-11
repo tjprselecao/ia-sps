@@ -16,6 +16,11 @@
    em diante são escritas à mão, junto com o commit da versão. */
 
 const CHANGELOG = [
+  { v:"3.34", data:"2026-12-11", titulo:"Ponto 18: modalidade mista (entrevistas presenciais e on-line no mesmo edital) e padronização visual dos avisos do Decreto nº 527",
+    itens:["Nova opção \"Mista\" no seletor de Modalidade do passo 2 do Ponto 18. Cada tabela vira um grupo (\"Grupo 1\", \"Grupo 2\"…, título editável) com modalidade própria — Presencial ou On-line.",
+           "Cada grupo presencial leva o próprio Local e Endereço; cada grupo on-line leva o próprio Local e escolhe entre \"link único\" (impresso acima da tabela) ou \"um link por candidato\" (coluna LINK só naquela tabela). No documento (PDF e Bloco 5 do Athos), os grupos saem separados por linha divisória, mantendo Observações únicas no fim e lista única de e-mails no passo 6.",
+           "Avisos novos no Ponto 18 sinalizam grupo on-line sem link, candidato sem link em grupo individual e modalidade mista em que todos os grupos ficaram com a mesma modalidade. Rascunhos antigos abrem normalmente.",
+           "Ponto 20 e Hércules da Residência: os avisos do Decreto nº 527/2026 passam a sair direto no selo de conferência, com a troca entre classificação ajustada e regra original em barra padrão de botões (sem caixa paralela) e destaque de tela em azul-petróleo claro."] },
   { v:"3.33", data:"2026-12-11", titulo:"Ponto 20 e Hércules da Residência: reversão de vagas reservadas (Decreto nº 527/2026)",
     itens:["Quando faltam candidatos indígenas, as vagas reservadas remanescentes passam a reverter para pessoas pretas ou pardas (§ 11); sem indígenas nem pretos e pardos, revertem para PcD e, por último, para a ampla concorrência (§ 12). Vagas de PcD e VS sem candidato continuam indo para a ampla.",
            "Sempre que a regra nova alterar alguma classificação — no Ponto 20 (estágio) ou no arquivo do Hércules (Residência) —, a ferramenta emite um alerta com cada vaga revertida e cada posição alterada, aplica a \"Classificação ajustada (Decreto nº 527/2026)\" e permite alternar na hora para a \"Regra original (sem reversão entre cotas)\".",

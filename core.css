@@ -700,7 +700,7 @@ table.simple-table tr.p20-unmatched td{
   background:#f7e9e4;
 }
 table.simple-table tr.cota-ajustada td{
-  background:#fdf7ea;
+  background:#e9f5f6;
 }
 table.simple-table tr.p20-unmatched.cota-ajustada td{
   background:#f7e9e4;
@@ -886,6 +886,8 @@ input[type=file]{ display:none; }
 }
 
 .stamp-text{
+  flex:1 1 260px;
+  min-width:0;
   font-size:13.5px;
   color:var(--ink-soft);
   line-height:1.5;
@@ -934,8 +936,8 @@ tbody td{
 }
 
 tbody tr:nth-child(even){ background:#fbfaf4; }
-tbody tr.cota-ajustada{ background:#fdf7ea; }
-tbody tr.cota-ajustada td:first-child{ box-shadow: inset 3px 0 0 var(--gold); }
+tbody tr.cota-ajustada{ background:#e9f5f6; }
+tbody tr.cota-ajustada td:first-child{ box-shadow: inset 3px 0 0 var(--teal); }
 tbody tr.unmatched{ background:#f7e9e4; }
 tbody tr.unmatched td:first-child{ box-shadow: inset 3px 0 0 var(--stamp-red); }
 
@@ -1581,96 +1583,6 @@ table.fluxo-table tbody td{ vertical-align:middle; }
   /* a grade tem seis colunas e não comprime bem: rola na horizontal em vez de
      espremer a atividade numa coluna de poucos caracteres */
   table.fluxo-table{ min-width:900px; }
-}
-
-/* ---- Painel de alerta e escolha da regra de cotas (Decreto nº 527/2026) ----
-   Usado pelo Ponto 20 (estágio) e pelo arquivo do Hércules (Residência).
-   Gradações oficiais do Manual de Marca TJPR: ouro (#fdf7ea, #f5d085, --gold)
-   e azul-petróleo (#e9f5f6, --teal) na opção ativa. */
-.regra-cotas-box{
-  margin:0 0 20px;
-  padding:16px 18px;
-  border:1px solid #f5d085;
-  border-left:4px solid var(--gold);
-  background:#fdf7ea;
-  font-size:13px;
-  line-height:1.55;
-  color:var(--ink);
-}
-.regra-cotas-tit{
-  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
-  font-size:15.5px;
-  font-weight:700;
-  color:var(--navy);
-  margin:0 0 8px;
-}
-.regra-cotas-desc{
-  margin:0 0 8px;
-  color:var(--ink-soft);
-}
-.regra-cotas-desc strong{ color:var(--ink); }
-.regra-cotas-lista{
-  font-family:'IBM Plex Mono', 'Consolas', monospace;
-  font-size:12px;
-  color:var(--ink);
-  margin:6px 0 10px;
-  padding-left:18px;
-}
-.regra-cotas-lista li{ margin-bottom:4px; }
-.regra-cotas-opcoes{
-  display:flex;
-  gap:10px;
-  flex-wrap:wrap;
-  margin-top:12px;
-}
-.regra-cotas-opcao{
-  flex:1 1 260px;
-  display:flex;
-  align-items:flex-start;
-  gap:9px;
-  padding:10px 12px;
-  border:1px solid #d0d6d9;
-  background:var(--white);
-  cursor:pointer;
-  transition:border-color .15s ease, background .15s ease;
-}
-.regra-cotas-opcao:hover{
-  border-color:var(--teal);
-  background:#f0f8f8;
-}
-.regra-cotas-opcao.ativa{
-  border-color:var(--teal);
-  background:#e9f5f6;
-  box-shadow:inset 3px 0 0 var(--teal);
-}
-.regra-cotas-opcao input{
-  margin:3px 0 0;
-  width:16px;
-  height:16px;
-  accent-color:var(--teal);
-  cursor:pointer;
-  flex:0 0 auto;
-}
-.regra-cotas-opcao-texto{
-  font-size:12.5px;
-  line-height:1.45;
-  color:var(--ink-soft);
-}
-.regra-cotas-opcao-texto strong{
-  display:block;
-  font-size:13px;
-  color:var(--navy);
-  margin-bottom:2px;
-}
-.regra-cotas-nota{
-  margin:10px 0 0;
-  font-size:12px;
-  color:#526a74;
-}
-
-@media (max-width:600px){
-  .regra-cotas-box{ padding:12px 14px; }
-  .regra-cotas-opcao{ flex:1 1 100%; }
 }
 
 @media (prefers-reduced-motion: reduce){
