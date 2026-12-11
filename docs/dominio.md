@@ -59,16 +59,21 @@ Na Residência, a coluna **NOTA** do edital de convocação para entrevista regi
 - **"Sem reserva":** a lista `SEM_RESERVA` do `core.js` traz os textos que significam ausência de cota (`-`, `N/A`, "Não", "Nenhuma", `AC`, "Ampla concorrência", "Geral", "Sem reserva", "Não cotista"…). Isso **não é erro**.
 - **Reserva não reconhecida:** nunca vira "sem cota" em silêncio. Gera aviso com o texto original.
 - **Vocabulário único:** o texto da Fábrica e da Lista de dados varia ("Preto ou pardo", "Pessoa Preta ou Parda", "PcD", "PNE", o próprio código "2.1.1"…). Desde a v3.24, todas as ferramentas reconhecem esses textos do mesmo jeito, por `TJPRCore.reconhecerReserva` (ver [`core-api.md`](core-api.md) § 1). Para aceitar uma grafia nova, acrescente-a lá, e nunca num mapa da ferramenta.
-- **Item da cota de nota do Edital de Abertura** (opcional, ligado por padrão; 6.1.3 na prova presencial, 7.1.3 na on-line): candidatos cotistas são admitidos à entrevista com nota até **20% inferior** à mínima. O item da classificação final traz a ressalva "ressalvado o item …". O Resultado Final apenas informa isso; não aplica a regra. A Fábrica de Provas também não aplica: marca como "(Reprovado)" todo mundo abaixo da mínima. A Convocação da Residência corrige isso no cruzamento com o relatório, desde a v3.26, e o Ponto 18 na leitura do relatório de convocação, desde a v3.32: no estágio, vale para as quatro reservas, com mínima de 6 e nota da coluna PROVA a partir de 4,80 (ver as fichas).
+- **Item da cota de nota do Edital de Abertura** (opcional, ligado por padrão; 6.1.3 na prova presencial, 7.1.3 na on-line): candidatos cotistas são admitidos à entrevista com nota até **20% inferior** à mínima. O item da classificação final traz a ressalva "ressalvado o item …". O Resultado Final apenas informa isso; não aplica a regra. A Fábrica de Provas também não aplica: marca como "(Reprovado)" todo mundo abaixo da mínima. A Convocação da Residência corrige isso no cruzamento com o relatório, desde a v3.26, e o Ponto 18 na leitura do relatório de convocação, desde a v3.32: no estágio, vale para as quatro reservas, com mínima de 6 e nota da coluna PROVA a partir de 4,80 (ver as fichas). **Essa regra vale somente na etapa da prova escrita**, nunca na entrevista nem na nota final (média): no Ponto 20, quem ficou abaixo de 6 continua fora.
 - **Nota mínima:** os modelos de edital usam a nota mínima de 60%.
 
-### Ordem de chamamento da Residência (Decisão 11697384)
+### Ordem de chamamento e reversão de vagas reservadas (Decisão 11697384 e Decreto nº 527/2026)
 
-- `ORDEM_VAGAS` (`residencia_hercules_logic.js`) define o tipo de cada uma das vagas 1 a 100, num padrão que se repete depois da 100: **G**eral, **N**egros, **P**cD, **I**ndígenas e **V**S. VS vira Geral na Residência.
-- **`montarChamamento`:**
-  1. A lista de mérito parte da tabela da Ampla, na ordem impressa no edital. Quem aparece só numa tabela de cota é encaixado pela nota.
-  2. Cada vaga de cota puxa o próximo cotista daquela lista que ainda não foi chamado. Se a lista da cota acabou, a vaga reverte para o mérito.
-  3. Cada nome aparece **uma única vez**, e a classificação final é renumerada de 1 a N.
+- `ORDEM_VAGAS` (`core.js`, unificada na v3.33 para estágio e Residência) define o tipo de cada uma das vagas 1 a 100, num padrão que se repete depois da 100: **G**eral (47%), **N**egros (30%), **P**cD (10%), **V**S (10%) e **I**ndígenas (3%). As vagas 9, 79, 90 e 97 são de Negros (até a v3.32.3, estavam marcadas como Geral por erro de transcrição na Residência).
+- **VS (2.1.4):** aplica-se apenas a editais de **Ensino Médio** (`vsVale: true` no Ponto 20). Em editais de Nível Superior (Graduação, Pós-Graduação e Residência), a vaga `V` reverte para Geral.
+- **Reversão entre cotas — Decreto Judiciário nº 527, de 24 de setembro de 2026** (desde a v3.33, aplicada por `TJPRCore.montarOrdemChamamento` e `compararRegrasChamamento` no **Ponto 20** e no **Arquivo do Hércules da Residência**):
+  - **§§ 9º e 10** (indígenas ↔ quilombolas): não se aplicam hoje, pois não há reserva para quilombolas nos editais do TJPR.
+  - **§ 11:** sem candidatos indígenas suficientes, as vagas remanescentes revertem para pessoas **pretas e pardas** (`I → N`).
+  - **§ 12:** sem candidatos indígenas nem pretos e pardos suficientes, as vagas remanescentes revertem para **PcD** e, por último, para a **ampla concorrência** (`I → N → P → G` e `N → P → G`).
+  - **PcD e VS:** sem alteração — quando acabam os candidatos, revertem direto para a ampla concorrência.
+  - **§ 13:** na falta de aprovados suficientes para preencher a ampla concorrência, a lei prevê reversão para pretos e pardos, indígenas e quilombolas, observada a proporcionalidade. Por decisão da equipe, a ferramenta **apenas emite alerta** se o caso ocorrer e **não reordena automaticamente** (na prática do estágio não ocorre, porque todos os aprovados com média ≥ 6 também disputam a ampla).
+- **Escolha na tela:** sempre que o Decreto nº 527/2026 alterar a posição de algum candidato em relação à regra original (vaga sem cotista indo direto para a ampla), a ferramenta exibe um alerta detalhando cada vaga revertida e cada posição alterada, deixa selecionada por padrão a **Classificação ajustada (Decreto nº 527/2026)** e oferece a opção de voltar para a **Regra original (sem reversão entre cotas)**.
+- **Cada nome aparece uma única vez**, na posição mais vantajosa, e a classificação final é renumerada de 1 a N. Na Residência (`montarChamamento`), a lista de mérito parte da tabela da Ampla na ordem impressa no edital (quem aparece só numa tabela de cota é encaixado pela nota). No Ponto 20, a lista de mérito é reconstruída pela nota final decrescente, desempatada pela data de nascimento (mais velho primeiro), sobre **todos** os classificados antes do corte da quantidade máxima.
 
 ## Desempate e ordenação
 
@@ -139,7 +144,8 @@ Classificação;CPF;Nome do candidato;Nota final;E-mail;Telefone celular;Telefon
 - Lei Federal nº 11.788/2008 (Lei do Estágio).
 - Resolução nº 7/2005 e Enunciado Administrativo nº 7/2008, ambos do CNJ.
 - Decreto Judiciário nº 345/2019 (TJPR). As inscrições abrem a partir do 5º dia útil após a publicação no e-DJ (art. 12).
-- Decisão 11697384: ordem de chamamento das vagas reservadas da Residência.
+- Decisão 11697384: ordem de chamamento das vagas reservadas (estágio e Residência).
+- Decreto Judiciário nº 527, de 24 de setembro de 2026: regras de reversão das vagas reservadas (§§ 9º a 13).
 - Resolução nº 227/2019 do Órgão Especial: identidade visual (ver [`identidade-visual.md`](identidade-visual.md)).
 
 ## Princípio que atravessa todo o domínio

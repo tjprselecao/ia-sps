@@ -146,16 +146,23 @@ Uma ficha por página. As funções citadas estão no `_logic.js` da ferramenta,
 | **Passos** | (1) Tabela 1, Classificação Final (.xlsx) **ou** "Informar classificação manualmente" → (2) Tabela 2, Relatório de inscritos → (3) Número do SEI → (4) Quantidade máxima de classificados (opcional) → (5) Entrevistas dispensadas (opcional) → resultados: Nome do documento, Classificação, Tabela, Data para colar no Athos, Assinatura |
 
 **Como funciona**
-- Cruza por **inscrição** e, na falta dela, por nome normalizado.
-- Descarta REPROVADO, DESCLASSIFICADO e ELIMINADO.
+- Cruza **todos** os classificados (antes de aplicar a quantidade máxima) por **inscrição** e, na falta dela, por nome normalizado. Lê `NASCIMENTO` da Tabela 2 e, como reserva, também da Tabela 1.
+- Descarta REPROVADO, DESCLASSIFICADO e ELIMINADO (a regra dos 20% na nota mínima vale só na prova escrita, nunca na nota final).
 - A reserva da Tabela 2 prevalece sobre a da Tabela 1. Os códigos 2.1.x vêm de `mapReserva`, sobre `TJPRCore.reconhecerReserva` (o reconhecimento único do portal).
-- A coluna RESERVA só é suprimida quando está comprovadamente vazia.
+- **Ordem de cotas e Decreto nº 527/2026** (desde a v3.33; `calcularClassificacaoCotas`, sobre `TJPRCore.compararRegrasChamamento`):
+  - reconstrói a lista de mérito de todos os classificados (nota final decrescente, desempate pela data de nascimento; sem data, mantém a ordem de entrada e avisa se houver empate envolvendo cotista) e compara a classificação com o **Decreto nº 527/2026** (`decreto527`), com a **regra original da Decisão 11697384** (`original`) e com a **ordem de entrada** (`entrada`), aplicando depois a quantidade máxima (`maxNum`);
+  - quando o Decreto nº 527/2026 alterar posições (§ 11 indígena → negros; § 12 sem indígenas nem negros → PcD → ampla), exibe o alerta detalhado em `#p20RegraCotasWrap` (`.regra-cotas-box`), deixa a **Classificação ajustada (Decreto nº 527/2026)** selecionada por padrão e permite alternar na hora para a **Regra original** (e também para a **Ordem original da Tabela 1 / informada**, quando a entrada divergia da Decisão 11697384 — por exemplo, cotista identificado só na Tabela 2);
+  - se o Decreto 527 não alterar nada mas a entrada divergir da sequência de cotas (ex.: Fábrica omitiu cota de candidato ou lista manual veio por mérito), alerta e oferece alternar entre a ordem corrigida pelas cotas e a ordem original de entrada;
+  - candidatos posicionados em vaga VS (`2.1.4`) geram lembrete de que a cota vale apenas para Ensino Médio; candidatos fora do limite máximo cuja reserva não pôde ser conferida geram aviso; eventual caso de § 13 apenas alerta, sem reordenar;
+  - linhas que mudaram de posição ganham destaque amarelo (`.cota-ajustada`) **só na tela**, nunca na cópia nem no CSV.
+- A coluna RESERVA só é suprimida quando está comprovadamente vazia na classificação selecionada (recalculada dinamicamente ao alternar a regra).
 - **Modo manual:**
   - aceita texto colado (PDF, Excel ou Word) ou digitação linha a linha;
   - só nome e nota são obrigatórios;
   - a ordem é a das linhas (arrastar, Alt+↑/↓ ou "Ordenar por nota");
   - empates são desempatados pelo **mais velho** (data de nascimento da Tabela 2), sempre com aviso.
 - **Entrevistas dispensadas:** inclui o aviso padrão abaixo da tabela (prévia e "Copiar tabela") e confere se a nota FINAL é igual à da PROVA.
+- Expõe `window.__P20_TEST__` (`calcularClassificacaoCotas`) para testes.
 
 **Saídas**
 - Tabela via `TJPRCore.copyTableToClipboard`.
@@ -245,7 +252,8 @@ As três ferramentas compartilham utilitários copiados (`semAcento`, `chaveNome
 
 **Regras**
 - O edital é lido por blocos de proximidade vertical (`reconhecerEdital`). A nota final é o decimal mais à direita.
-- A **ordem de chamamento** (Decisão 11697384) é montada por `montarChamamento` a partir de `ORDEM_VAGAS`, conforme [`dominio.md`](dominio.md).
+- A **ordem de chamamento** (Decisão 11697384 + **Decreto nº 527/2026**, desde a v3.33) é montada por `montarChamamento` e `compararChamamento` sobre `TJPRCore.ORDEM_VAGAS` e `TJPRCore.compararRegrasChamamento` (com `vsVale: false`), conforme [`dominio.md`](dominio.md).
+- Quando as reversões entre cotas (§ 11 / § 12) alteram alguma posição, `#rhRegraCotasWrap` (`.regra-cotas-box`) exibe o alerta com cada vaga revertida (mostrada também em `Vaga (tipo)`, ex.: `3 — Negros → PcD (§ 12)`), aplica a **Classificação ajustada (Decreto nº 527/2026)** por padrão, destaca na tela as linhas alteradas (`.cota-ajustada`, fora do CSV) e permite alternar para a **Regra original (sem reversão entre cotas)** (com confirmação se houver edições manuais na tabela). Falta de candidatos na Ampla com cotistas restantes (§ 13) gera apenas alerta, sem reordenar.
 - O cruzamento é por `chaveNome`, com aproximação controlada (`acharAproximado`).
 - As cotas S/N vêm da **modalidade** da Lista (`modalidadeParaCotas`, sobre `TJPRCore.reconhecerReserva`). VS é forçado para "N".
 - O CPF é completado com zeros e o telefone fixo recebe o celular.

@@ -33,6 +33,7 @@
       <li><strong>Passo 3</strong> — cruzamento por nome, aplicação da ordem de chamamento e download do CSV.</li>
     </ul>
     <p class="step-desc">A <strong>Classificação</strong> gravada no CSV é a <strong>ordem de chamamento</strong> (Decisão 11697384), com o candidato cotista encaixado na posição que lhe for mais vantajosa e o nome aparecendo uma única vez. Na conferência em tela também é exibida a ordem original de cada tabela do edital.</p>
+    <p class="step-desc"><strong>Reversão de vagas reservadas (Decreto Judiciário nº 527/2026):</strong> quando não há candidatos indígenas suficientes, as vagas remanescentes revertem para pretos e pardos (§ 11); sem indígenas nem pretos e pardos, revertem para PcD e, por último, para a ampla concorrência (§ 12). Sempre que essa regra alterar a classificação, a ferramenta emite um alerta detalhado e permite escolher entre a <strong>classificação ajustada</strong> e a <strong>regra original</strong>. Eventual falta de candidatos na ampla (§ 13) gera apenas alerta, sem reordenar.</p>
     <p class="step-desc">Esse cálculo é um ponto de partida, não a palavra final: a tabela de conferência é <strong>editável</strong>. Em “Reordenar / editar linhas” você arrasta as linhas para a ordem desejada, corrige qualquer campo, exclui ou acrescenta linhas. Ao salvar, a <strong>Classificação</strong> é renumerada de 1 a N e o CSV baixado passa a refletir exatamente o que está na tela.</p>
     <p class="step-desc">As cotas do arquivo (PNE/AFRO/INDÍGENA) vêm da <strong>modalidade da inscrição</strong>, na Lista de dados. Se ela divergir das tabelas do edital, a ferramenta avisa — mas não corrige sozinha.</p>
     <p class="step-desc">Vagas de <strong>Vulnerabilidade Social (VS)</strong> só valem para editais de Ensino Médio; na Residência (pós-graduação) elas revertem para concorrência Geral.</p>
@@ -114,6 +115,8 @@ PESSOA PRETA OU PARDA
     <div class="stamp" id="stampBadge">OK</div>
     <div class="stamp-text" id="stampText"></div>
   </div>
+
+  <div id="rhRegraCotasWrap"></div>
 
   <div id="areaResultado">
     <p class="empty-hint">A tabela final aparecerá aqui após o processamento.</p>

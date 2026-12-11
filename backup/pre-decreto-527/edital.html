@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edital — Gerador do Edital de Abertura (TJPR)</title>
+<link rel="stylesheet" href="core.css">
+<style>
+  /* estilos específicos da ferramenta Edital */
+  .ed-grupo{ border:1px solid var(--line); background:#fdfefe; padding:16px 18px; margin-bottom:18px; }
+  .ed-grupo-tit{ font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-weight:700; font-size:15px; color:var(--navy); margin:0 0 12px; letter-spacing:0.02em; }
+  .ed-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; align-items:start; }
+  .ed-campo{ display:flex; flex-direction:column; gap:4px; font-size:13px; }
+  .ed-campo-full{ grid-column:1 / -1; }
+  /* quadro "Outras respostas do formulário" (modelo novo, só leitura) */
+  .ed-respostas-nota{ font-size:12px; color:var(--ink-soft); margin:-6px 0 10px; }
+  .ed-respostas{ display:grid; grid-template-columns:minmax(180px, 2fr) 3fr; gap:6px 16px; margin:0; font-size:13px; }
+  .ed-respostas dt{ font-weight:600; color:var(--ink); }
+  .ed-respostas dd{ margin:0; color:var(--ink); overflow-wrap:anywhere; }
+  .ed-respostas-vazio{ color:var(--ink-soft); font-style:italic; }
+  .ed-campo > span{ font-weight:600; color:var(--ink); }
+  .ed-campo input[type=text], .ed-campo select, .ed-campo textarea{
+    font-family:'Barlow',system-ui,sans-serif; font-size:13px; padding:8px 10px;
+    border:1px solid var(--line); background:#fffdf7; color:var(--ink); resize:vertical; min-height:0;
+  }
+  .ed-campo small{ color:var(--ink-soft); font-size:11.5px; line-height:1.4; }
+  /* instruções longas ficam recolhidas num expansor, para não esticar a grade */
+  .ed-hint-details summary{
+    cursor:pointer;
+    color:var(--teal);
+    font-weight:600;
+    list-style-position:inside;
+  }
+  .ed-hint-details summary:hover{ text-decoration:underline; }
+  .ed-hint-details[open]{
+    margin-top:2px;
+    padding:8px 10px;
+    background:#f8fbfc;
+    border:1px solid var(--line);
+    border-left:3px solid var(--teal);
+  }
+  /* linha do modelo identificado — logo abaixo do título, com destaque */
+  .ed-modelo-nome{ display:flex; flex-direction:column; gap:2px; margin:0 0 14px; padding:10px 14px; background:#eef8f7; border:1px solid #cbe7e4; border-left:4px solid var(--teal); }
+  .ed-modelo-tag{ font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:10.5px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:var(--teal); }
+  .ed-modelo-val{ font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:15px; font-weight:700; letter-spacing:0.01em; color:var(--navy); }
+  /* campos obrigatórios: selo no rótulo e destaque enquanto vazios (sem bloquear) */
+  .ed-req-mark{ display:inline-block; margin-left:6px; font-family:'Barlow Semi Condensed',system-ui,sans-serif; font-size:10px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--coral); }
+  .ed-campo input.ed-required.ed-empty,
+  .ed-campo input.ed-conferir{ border-color:var(--coral); background:#fff6f4; box-shadow:0 0 0 2px rgba(235,85,59,0.12); }
+  .ed-campo.ed-req-filled .ed-req-mark{ display:none; }
+  /* Blocos separados do edital gerado — cada um pensado para colar num campo
+     diferente do Athos (título, preâmbulo, numeração, conteúdo, assinatura). */
+  .ed-bloco{ margin-bottom:24px; }
+  .ed-bloco-head{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; margin-bottom:8px;
+  }
+  .ed-bloco-tit{
+    font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+    font-weight:700; font-size:13.5px; letter-spacing:0.03em;
+    text-transform:uppercase; color:var(--ink-soft); margin:0;
+  }
+  /* Entrelinha SIMPLES, igual à que vai para o Athos: a pré-visualização tem de
+     mostrar exatamente o que a cópia entrega. Os parágrafos ainda recebem a
+     mesma medida em estilo inline (ver aplicarEstilosInline), que é o que
+     viaja na área de transferência — aqui é só para o que for digitado no
+     modo de edição nascer com o mesmo espaçamento. */
+  .ed-bloco-conteudo{
+    border:1px solid var(--line); background:#fff; padding:26px 34px; max-height:560px; overflow-y:auto;
+    font-family:Calibri,"Carlito",Arial,sans-serif; font-size:11pt; line-height:1; color:#000;
+  }
+  .ed-bloco-conteudo.ed-editando{ outline:2px solid var(--teal); background:#fffdf2; }
+  /* opção do cabeçalho institucional */
+  .ed-opcao{
+    display:block; margin:0 0 16px; padding:10px 14px;
+    background:#f8fbfc; border:1px solid var(--line); border-left:3px solid var(--teal);
+    font-size:13px; color:var(--ink); cursor:pointer;
+  }
+  .ed-opcao input{ width:auto; margin-right:8px; vertical-align:middle; }
+  .ed-opcao small{ display:block; margin:4px 0 0 24px; font-size:11.5px; line-height:1.5; color:var(--ink-soft); }
+  /* barra de formatação exibida apenas no modo de edição */
+  .ed-toolbar{
+    display:none;
+    align-items:center;
+    gap:4px;
+    flex-wrap:wrap;
+    border:1px solid var(--line);
+    background:#f8fbfc;
+    padding:8px 10px;
+    margin-bottom:14px;
+  }
+  .ed-toolbar.show{ display:flex; }
+  .ed-toolbar button{
+    min-width:32px; height:30px;
+    display:inline-flex; align-items:center; justify-content:center;
+    border:1px solid var(--line);
+    background:var(--white);
+    color:var(--ink);
+    font-family:Georgia, 'Times New Roman', serif;
+    font-size:14px;
+    cursor:pointer;
+    padding:0 8px;
+  }
+  .ed-toolbar button:hover{ border-color:var(--teal); color:var(--teal); }
+  .ed-toolbar button svg{ display:block; }
+  .ed-toolbar button:hover svg line{ stroke:var(--teal); }
+  .ed-toolbar-sep{ width:1px; height:20px; background:var(--line); margin:0 6px; }
+  .ed-toolbar-hint{
+    margin-left:auto;
+    font-family:'Barlow',system-ui,sans-serif;
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+  /* espaço padrão entre parágrafos; o Preâmbulo e a Numeração saem compactos
+     por estilo inline (ver espacoDoBloco em edital_logic.js) */
+  .ed-bloco-conteudo p{ margin:0 0 8pt; }
+  .ed-j{ text-align:justify; } .ed-c{ text-align:center; } .ed-b{ font-weight:bold; }
+  @media (max-width:640px){ .ed-grid, .ed-respostas{ grid-template-columns:1fr; } .ed-bloco-conteudo{ padding:18px 20px; } }
+</style>
+</head><body><div class="sheet">
+<div id="institutional-placeholder"></div>
+<div class="app-header"><div id="menu-placeholder"></div><div id="header-title"></div></div>
+<main>
+
+  <div class="step step-info">
+    <div class="step-head"><span class="step-num">i</span><p class="step-title">Como funciona</p></div>
+    <p class="step-desc">Envie o <strong>formulário de Abertura de Processo Seletivo</strong> respondido pela unidade (PDF do SEI). Vale tanto o modelo novo, com itens numerados (em uso desde 04/11/2026), quanto o antigo: a ferramenta reconhece qual é. Ela lê as respostas, identifica qual dos 40 modelos oficiais de edital se aplica e monta o texto completo, preenchendo os campos destacados. Antes de gerar, você confere e ajusta cada campo.</p>
+    <p class="step-desc">Todo o processamento acontece no seu navegador — nenhum dado sai do computador. O trabalho pode ser salvo e retomado a qualquer momento pela caixa <strong>Rascunho</strong>, no canto inferior direito da tela: ela guarda os eixos do modelo e os campos preenchidos, não os ajustes feitos à mão em “Editar texto”.</p>
+  </div>
+
+  <div class="step">
+    <div class="step-head"><span class="step-num">1</span><p class="step-title">Envie o formulário respondido (PDF do SEI)</p></div>
+    <div class="upload-panel">
+      <button class="file-btn" id="edFileBtn" type="button">Escolher arquivo PDF</button>
+      <input type="file" id="edPdfFile" accept=".pdf,application/pdf">
+      <span class="file-name" id="edFileName">Nenhum arquivo selecionado</span>
+    </div>
+    <div class="alt-action">
+      <span>PDF digitalizado (foto/imagem) não tem texto extraível — nesse caso, cole o texto do formulário (Ctrl+A e Ctrl+C dentro do PDF):</span>
+      <button type="button" id="edBtnColar" class="link-btn">Colar texto manualmente</button>
+    </div>
+    <div id="edColarWrap" class="collapse-panel" style="display:none;">
+      <textarea id="edTextoColado" placeholder="Cole aqui o texto completo do formulário de abertura..." style="min-height:120px;"></textarea>
+    </div>
+    <div style="margin-top:16px;"><button class="run-btn" id="edBtnLer">Ler formulário e conferir</button></div>
+  </div>
+
+  <div class="step" id="edEtapa2" style="display:none;">
+    <div class="step-head"><span class="step-num">2</span><p class="step-title">Confira e ajuste as respostas</p></div>
+    <p class="step-desc">Revise cada campo abaixo. Os eixos definem qual modelo de edital será usado; os demais campos preenchem os trechos destacados do modelo. Tudo pode ser editado.</p>
+    <div id="edConfirma"></div>
+    <button class="run-btn" id="edBtnGerar">Gerar texto do edital</button>
+  </div>
+
+  <div class="step" id="edEtapa3" style="display:none;">
+    <div class="step-head"><span class="step-num">3</span><p class="step-title">Texto final do edital</p></div>
+    <p class="step-desc">Confira o texto integralmente antes de utilizar. O edital sai dividido em blocos, para colar em cada campo do Athos separadamente — cada bloco tem seu próprio botão "Copiar". Você também pode editar diretamente nos quadros (botão "Editar texto"), copiar tudo com formatação ou salvar em PDF.</p>
+    <label class="ed-opcao">
+      <input type="checkbox" id="edIncluirTribunal">Incluir a linha "TRIBUNAL DE JUSTIÇA DO ESTADO DO PARANÁ" no cabeçalho
+      <small>Normalmente dispensável — a plataforma onde o texto será colado já exibe o nome do órgão. Marque para impressão ou PDF avulso.</small>
+    </label>
+    <div id="edToolbar" class="ed-toolbar">
+      <button type="button" data-cmd="bold" title="Negrito (Ctrl+B)"><b>N</b></button>
+      <button type="button" data-cmd="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+      <button type="button" data-cmd="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+      <span class="ed-toolbar-sep"></span>
+      <button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="5.5" x2="10" y2="5.5" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="9" x2="15" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="12.5" x2="10" y2="12.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" data-cmd="justifyCenter" title="Centralizar"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="5.5" x2="12.5" y2="5.5" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="9" x2="15" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="3.5" y1="12.5" x2="12.5" y2="12.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" data-cmd="justifyRight" title="Alinhar à direita"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" stroke-width="1.6"/><line x1="6" y1="5.5" x2="15" y2="5.5" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="9" x2="15" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="6" y1="12.5" x2="15" y2="12.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <button type="button" data-cmd="justifyFull" title="Justificar"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><line x1="1" y1="2" x2="15" y2="2" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="5.5" x2="15" y2="5.5" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="9" x2="15" y2="9" stroke="currentColor" stroke-width="1.6"/><line x1="1" y1="12.5" x2="15" y2="12.5" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <span class="ed-toolbar-hint">Atalhos: Ctrl+B negrito &middot; Ctrl+I itálico &middot; Ctrl+U sublinhado</span>
+    </div>
+    <div id="edBlocos">
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 1 — Título do edital</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="1">Copiar</button></div>
+        <div id="edBloco1" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 2 — Preâmbulo</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="2">Copiar</button></div>
+        <div id="edBloco2" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 3 — Numeração</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="3">Copiar</button></div>
+        <div id="edBloco3" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 4 — Conteúdo</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="4">Copiar</button></div>
+        <div id="edBloco4" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 5 — Data</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="5">Copiar</button></div>
+        <div id="edBloco5" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+      <div class="ed-bloco">
+        <div class="ed-bloco-head"><p class="ed-bloco-tit">Bloco 6 — Quem assina</p><button type="button" class="link-btn ed-bloco-copiar" data-bloco="6">Copiar</button></div>
+        <div id="edBloco6" class="ed-bloco-conteudo" contenteditable="false"></div>
+      </div>
+    </div>
+    <div class="download-row" style="display:flex;">
+      <button class="download-btn" id="edBtnCopiar">Copiar tudo</button>
+      <button class="download-btn" id="edBtnPDF" style="background:var(--ink);">Baixar PDF (imprimir)</button>
+      <button class="download-btn" id="edBtnEditar" style="background:var(--navy);">Editar texto</button>
+      <span class="count-note" id="edMsgAcao"></span>
+    </div>
+  </div>
+
+</main>
+<footer>
+  <p style="max-width:640px;margin:0 auto 14px;font-family:'Barlow',system-ui,sans-serif;font-size:12px;line-height:1.6;color:var(--ink-soft);">
+    <strong style="color:var(--coral);">Aviso:</strong> esta ferramenta está em fase de testes e não é um sistema oficial do Tribunal de Justiça do Estado do Paraná (TJPR).
+    É de responsabilidade do(a) utilizador(a) conferir integralmente os dados gerados antes de qualquer publicação ou lançamento em sistema oficial.
+  </p>
+  <p style="margin-top:10px;font-size:9.5px;letter-spacing:0.02em;color:var(--paper-dark);">elaborado com o uso de ia por igor pankiewicz</p>
+</footer>
+</div>
+
+<!-- Rascunho: caixa fixa, sempre recolhida ao abrir a página -->
+<aside class="float-draft collapsed" id="edDraft">
+  <div class="float-draft-head">
+    <p class="float-draft-tit">Rascunho</p>
+    <button type="button" class="float-draft-toggle" id="edDraftToggle" title="Abrir" aria-expanded="false">+</button>
+  </div>
+  <div class="float-draft-body">
+    <input type="file" id="edRascunho" accept="application/json">
+    <button type="button" class="link-btn" id="edBtnExportar">Salvar (.json)</button>
+    <button type="button" class="link-btn" id="edBtnAbrirRascunho">Abrir rascunho</button>
+    <p class="float-draft-nota" id="edDraftNota">nada preenchido ainda</p>
+  </div>
+</aside>
+<script src="vendor/pdf.min.js"></script>
+<script src="vendor/pdf.worker.min.js"></script>
+<script src="edital_modelos.js"></script>
+<script src="edital_unidades_sei.js"></script>
+<script src="edital_logic.js"></script>
+<script src="ferramentas.js"></script>
+<script src="changelog.js"></script>
+<script src="layout.js"></script>
+</body></html>

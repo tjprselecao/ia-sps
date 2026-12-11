@@ -29,6 +29,13 @@ Para usar, carregue `core.js` antes do `_logic.js` e escreva `const C = window.T
 | `RESERVAS` | `[{ codigo, rotulo, hercules, residencia }]` | Os 4 grupos (2.1.1 a 2.1.4), com a coluna do Hércules (`AFRO`, `PNE`, `INDÍGENA`, `VS`) e o grupo da Residência (`ppp`, `pcd`, `ind`; `null` na VS). |
 | `colunaHercules` | `(codigo) → 'AFRO'…` | Código → coluna S/N do CSV do Hércules. |
 | `grupoResidencia` | `(codigo) → 'ppp'…\|null` | Código → grupo de cota da Residência (`null` para 2.1.4). |
+| `ORDEM_VAGAS` | `string[100]` | Sequência oficial de 100 vagas da Decisão 11697384 (`G`, `N`, `P`, `I`, `V`: 47/30/10/3/10), compartilhada pelo Ponto 20 e pelo Hércules da Residência desde a v3.33. |
+| `tipoDaVaga` | `(n) → 'G'\|'N'\|'P'\|'I'\|'V'` | Tipo da n-ésima vaga (a partir de 1, repetindo o ciclo após a 100). |
+| `ROTULO_TIPO_VAGA` | `{ G, N, P, I, V }` | Rótulos legíveis para mensagens e conferência (`Geral`, `Negros`, `PcD`, `Indígenas`, `VS`). |
+| `REVERSAO_VAGAS` | `{ original, decreto527 }` | Ordem de listas consultadas por tipo de vaga em cada regra (`original`: cota → `G`; `decreto527`: `I → N → P → G`, `N → P → G`, `P → G`, `V → G`). |
+| `montarOrdemChamamento` | `({ merito, listas, vsVale, regra }) → { linhas, naoPosicionados, casosParagrafo13 }` | Monta a ordem única de chamamento sem repetir candidatos. Cada linha traz `{ vaga, tipo, tipoTabela, id, lista, revertida, reversaoEntreCotas, paragrafo }`. O § 13 é apenas detectado em `casosParagrafo13`, sem reordenar. |
+| `mudancasDeOrdem` | `(antes, depois) → [{ id, de, para }]` | Compara duas sequências de ids e retorna quem mudou de posição (1-based; `null` quando entrou ou saiu da lista). |
+| `compararRegrasChamamento` | `({ merito, listas, vsVale }) → { original, decreto527, mudancas, reversoes, posOriginal, posDecreto, temEfeitoDecreto, casosParagrafo13 }` | Executa as duas regras (`original` e `decreto527`) sobre os mesmos candidatos e devolve o comparativo pronto para alerta e alternância na tela. |
 
 ### `reconhecerReserva` em detalhe
 
@@ -66,7 +73,7 @@ Ao levar utilitários para o core, decida caso a caso se essas páginas passam a
 | `edital_modelos.js` | `EDITAL_PARAS` |
 | `vendor/` | `pdfjsLib`, `pdfjsWorker`, `XLSX` |
 
-Os `_logic.js` ficam dentro de uma IIFE e não criam globais, exceto o objeto de depuração que cada um expõe: `window.RH`, `window.Fluxo`, `window.VagasConsulta`, `window.ResultadoFinal`, `window.__ED_TEST__`. Alguns exportam também por `module.exports`, para testes em Node.
+Os `_logic.js` ficam dentro de uma IIFE e não criam globais, exceto o objeto de depuração que cada um expõe: `window.RH`, `window.Fluxo`, `window.VagasConsulta`, `window.ResultadoFinal`, `window.__ED_TEST__`, `window.__P20_TEST__`. Alguns exportam também por `module.exports`, para testes em Node.
 
 ---
 

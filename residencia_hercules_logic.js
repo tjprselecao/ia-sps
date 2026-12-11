@@ -551,30 +551,21 @@ function lerQuadroLista(texto){
   return { registros, naoReconhecidas };
 }
 
-/* ============ F) ordem de chamamento (Decisão 11697384) ============ */
+/* ============ F) ordem de chamamento (Decisão 11697384 + Decreto 527/2026) ============ */
 
-/* Vagas 1 a 100. G = Geral, N = Negros, P = PcD, I = Indígenas, V = VS.
+/* Sequência oficial de vagas 1 a 100 e regras de reversão ficam no core.js
+   (TJPRCore), compartilhadas com o Ponto 20 do estágio.
    A cota VS só se aplica a editais de Ensino Médio; na Residência
-   (pós-graduação) a vaga reverte para concorrência Geral. */
-const ORDEM_VAGAS = (
-  'GGNGPNVGGI' + 'PVNGGGNGGN' + 'PVGNGGNGGN' + 'PVGNGGNGGN' + 'PVGNIGNGGN' +
-  'PVGNGGNGGN' + 'PVGNGGNGGN' + 'PVNGGNGGGI' + 'PVNGGGNGGG' + 'PVGNGGGGGN'
-).split('');
+   (pós-graduação) a vaga V reverte para concorrência Geral (vsVale: false). */
+const ORDEM_VAGAS = TJPRCore.ORDEM_VAGAS;
+const tipoDaVaga  = TJPRCore.tipoDaVaga;
 
 const LISTA_DA_VAGA = { G:'ac', N:'ppp', P:'pcd', I:'ind', V:'ac' };
 const ROTULO_VAGA   = { G:'Geral', N:'Negros', P:'PcD', I:'Indígenas', V:'VS → Geral' };
 
-function tipoDaVaga(n){ return ORDEM_VAGAS[(n-1) % ORDEM_VAGAS.length]; }
-
-/* Monta a lista única de chamamento a partir das tabelas do edital.
-   Percorre as vagas na ordem: cada vaga puxa o próximo candidato ainda não
-   alocado da lista correspondente; se aquela lista estiver esgotada, a vaga
-   reverte para Geral (ampla concorrência), seguindo a ordem de mérito.
-   Como o candidato cotista que já entrou pela ampla é simplesmente pulado na
-   lista da cota, a posição que prevalece é sempre a mais vantajosa. */
-function montarChamamento(tabelas){
-  const alocados = new Set();
-  const cursor = { merito:0, ppp:0, pcd:0, ind:0 };
+// Prepara o mapa de candidatos, a lista de mérito e as listas por cota a
+// partir das tabelas lidas do edital (passo comum às duas regras de reversão).
+function prepararListasEdital(tabelas){
   const avisos = [];
 
   // 1) candidatos distintos em todas as tabelas
@@ -632,60 +623,162 @@ function montarChamamento(tabelas){
     }
   });
 
-  // 3) percorre as vagas
-  function proximoMerito(){
-    while(cursor.merito < merito.length){
-      const ch = merito[cursor.merito];
-      if(!alocados.has(ch)) return ch;
-      cursor.merito++;
-    }
-    return null;
+  function chavesUnicas(arr){
+    const out = [], vistos = new Set();
+    (arr||[]).forEach(r=>{
+      const ch = chaveNome(r.nome);
+      if(ch && !vistos.has(ch)){ vistos.add(ch); out.push(ch); }
+    });
+    return out;
   }
-  function proximoCota(listaId){
-    const lista = tabelas[listaId] || [];
-    while(cursor[listaId] < lista.length){
-      const ch = chaveNome(lista[cursor[listaId]].nome);
-      if(ch && !alocados.has(ch)) return ch;
-      cursor[listaId]++;
-    }
-    return null;
+  const listasCore = {
+    N: chavesUnicas(tabelas.ppp),
+    P: chavesUnicas(tabelas.pcd),
+    I: chavesUnicas(tabelas.ind),
+    V: []
+  };
+
+  return { todos, merito, listasCore, avisos, encaixados, empates };
+}
+
+function rotuloTipoVaga(r){
+  if(r.tipoTabela==='V') return ROTULO_VAGA.V;
+  if(r.reversaoEntreCotas){
+    return TJPRCore.ROTULO_TIPO_VAGA[r.tipo] + ' → ' + TJPRCore.ROTULO_TIPO_VAGA[r.lista] + ' (' + r.paragrafo + ')';
+  }
+  if(r.revertida){
+    return TJPRCore.ROTULO_TIPO_VAGA[r.tipo] + ' (sem cotista — revertida)';
+  }
+  return ROTULO_VAGA[r.tipo] || r.tipo;
+}
+
+// Converte a saída do core (`montarOrdemChamamento`) no formato usado por
+// `cruzar` e pela tabela de conferência. Também sinaliza eventual cenário do
+// § 13 (falta de candidatos da Ampla para preencher vagas Gerais), sem
+// reordenar automaticamente.
+function finalizarChamada(resCore, prep, nomeRegra){
+  const avisos = prep.avisos.slice();
+  const total = prep.todos.size;
+  if(resCore.naoPosicionados.length){
+    avisos.push('Não foi possível posicionar '+resCore.naoPosicionados.length+' candidato(s) na ordem de chamamento.');
   }
 
-  const saida = [];
-  const total = todos.size;
-  let vaga = 1;
-  const limite = total*4 + 200;      // trava de segurança contra laço infinito
-  while(saida.length < total && vaga <= limite){
-    const tipo = tipoDaVaga(vaga);
-    const listaId = LISTA_DA_VAGA[tipo];
-    let ch = (listaId==='ac') ? proximoMerito() : proximoCota(listaId);
-    let origem = listaId;
-    let revertida = false;
-    if(!ch && listaId!=='ac'){ ch = proximoMerito(); origem='ac'; revertida = !!ch; }
-    if(!ch){ vaga++; continue; }
+  // Detecta se a tabela de Ampla Concorrência esgotou antes do fim e algum
+  // candidato presente apenas em cota precisou ocupar vaga Geral (§ 13).
+  const acTotal = new Set();
+  prep.todos.forEach((info, ch)=>{ if(info.cotas.has('ac')) acTotal.add(ch); });
+  const acAlocados = new Set();
+  const casosParagrafo13 = (resCore.casosParagrafo13 || []).map(c=>({ vaga:c.vaga, motivo:'ampla_vazia' }));
+  const vagasP13 = new Set(casosParagrafo13.map(c=>c.vaga));
 
-    alocados.add(ch);
-    const info = todos.get(ch);
-    saida.push({
-      vaga: vaga,
-      tipoVaga: ROTULO_VAGA[tipo] + (revertida ? ' (sem cotista — revertida)' : ''),
+  const saida = resCore.linhas.map((r, i)=>{
+    const info = prep.todos.get(r.id);
+    const origem = LISTA_DA_VAGA[r.lista];
+    const soCota = !info.cotas.has('ac');
+    if(r.lista==='G' && soCota && acAlocados.size >= acTotal.size && !vagasP13.has(r.vaga)){
+      const temPPPOuInd = info.cotas.has('ppp') || info.cotas.has('ind')
+        || resCore.linhas.slice(i).some(x=>{
+             const inf = prep.todos.get(x.id);
+             return inf && !inf.cotas.has('ac') && (inf.cotas.has('ppp') || inf.cotas.has('ind'));
+           });
+      if(temPPPOuInd){
+        vagasP13.add(r.vaga);
+        casosParagrafo13.push({ vaga:r.vaga, nome:info.nome, motivo:'so_cota_em_geral' });
+      }
+    }
+    if(info.cotas.has('ac')) acAlocados.add(r.id);
+
+    return {
+      vaga: r.vaga,
+      tipoVaga: rotuloTipoVaga(r),
       listaOrigem: origem,
       ordemEdital: (origem==='ac') ? (info.ordemAC || info.ordemCota) : info.ordemCota,
       nome: info.nome,
       nota: info.nota || '',
       cotasEdital: Array.from(info.cotas),
       ordemAC: info.ordemAC,
-      soCota: !info.cotas.has('ac')
-    });
-    vaga++;
-  }
-  if(saida.length < total){
-    avisos.push('Não foi possível posicionar '+(total-saida.length)+' candidato(s) na ordem de chamamento.');
-  }
-  // renumera a Classificação de forma consecutiva (o Hércules espera 1..N);
-  // o número original da vaga fica registrado para conferência
-  saida.forEach((r,i)=> r.classificacao = i+1);
-  return { linhas:saida, avisos, total, encaixados, empates };
+      soCota: soCota,
+      reversaoEntreCotas: !!r.reversaoEntreCotas,
+      paragrafo: r.paragrafo || '',
+      chave: r.id,
+      // renumera a Classificação de forma consecutiva (o Hércules espera 1..N);
+      // o número original da vaga fica registrado para conferência
+      classificacao: i + 1
+    };
+  });
+
+  return {
+    linhas: saida,
+    avisos,
+    total,
+    encaixados: prep.encaixados,
+    empates: prep.empates,
+    regra: nomeRegra,
+    casosParagrafo13
+  };
+}
+
+/* Monta a lista única de chamamento a partir das tabelas do edital.
+   Aceita opcoes.regra = 'decreto527' (padrão) ou 'original'. */
+function montarChamamento(tabelas, opcoes){
+  const nomeRegra = (opcoes && opcoes.regra) || 'decreto527';
+  const prep = prepararListasEdital(tabelas);
+  const resCore = TJPRCore.montarOrdemChamamento({
+    merito: prep.merito,
+    listas: prep.listasCore,
+    vsVale: false,
+    regra: nomeRegra
+  });
+  return finalizarChamada(resCore, prep, nomeRegra);
+}
+
+/* Roda as duas regras (Decreto 527 e original) e devolve o comparativo
+   completo para o alerta e para a alternância na tela. */
+function compararChamamento(tabelas){
+  const prep = prepararListasEdital(tabelas);
+  const comp = TJPRCore.compararRegrasChamamento({
+    merito: prep.merito,
+    listas: prep.listasCore,
+    vsVale: false
+  });
+  const original   = finalizarChamada(comp.original, prep, 'original');
+  const decreto527 = finalizarChamada(comp.decreto527, prep, 'decreto527');
+  const mudados = new Set(comp.mudancas.map(m=>m.id));
+  decreto527.linhas.forEach(l=>{ l._mudouCota = mudados.has(l.chave); });
+
+  const reversoes = comp.reversoes.map(r=>{
+    const info = prep.todos.get(r.id);
+    return {
+      vaga: r.vaga,
+      tipo: r.tipo,
+      lista: r.lista,
+      paragrafo: r.paragrafo,
+      chave: r.id,
+      nome: info ? info.nome : r.id,
+      nota: info ? info.nota : '',
+      posOriginal: r.posOriginal,
+      posDecreto: r.posDecreto
+    };
+  });
+  const mudancas = comp.mudancas.map(m=>{
+    const info = prep.todos.get(m.id);
+    return {
+      chave: m.id,
+      nome: info ? info.nome : m.id,
+      nota: info ? info.nota : '',
+      de: m.de,
+      para: m.para
+    };
+  });
+
+  return {
+    original,
+    decreto527,
+    reversoes,
+    mudancas,
+    temEfeitoDecreto: comp.temEfeitoDecreto,
+    casosParagrafo13: decreto527.casosParagrafo13
+  };
 }
 
 /* ============ G) cruzamento, conferência e CSV ============ */
@@ -800,7 +893,8 @@ function cruzar(chamada, registrosLista){
       // o formato do Hércules replica o celular no campo de telefone fixo
       'Telefone fixo': celular,
       'PNE': flags.PNE, 'VS': flags.VS, 'AFRO': flags.AFRO, 'INDÍGENA': flags['INDÍGENA'],
-      _semCadastro: !reg
+      _semCadastro: !reg,
+      _mudouCota: !!c._mudouCota
     };
   });
 
@@ -880,7 +974,8 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
   const btnProcessar=$('btnProcessar'), areaResultado=$('areaResultado'),
         linhaDownload=$('linhaDownload'), btnBaixar=$('btnBaixar'), notaContagem=$('notaContagem'),
         btnEditarOrdem=$('btnEditarOrdem'),
-        stampWrap=$('stampWrap'), stampBadge=$('stampBadge'), stampText=$('stampText');
+        stampWrap=$('stampWrap'), stampBadge=$('stampBadge'), stampText=$('stampText'),
+        regraCotasWrap=$('rhRegraCotasWrap');
 
   // linhasSaida é a única fonte do CSV. Enquanto o usuário edita, mexemos numa
   // cópia (trabalho) — cancelar tem de devolver a tabela intacta, e o download
@@ -891,6 +986,7 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
   let ordemEditada = false;      // já houve edição salva? (muda o aviso na tela)
   let assinaturaAoEntrar = '';
   let seqId = 0;
+  let estadoResultado = null;    // { ed, li, comparacao, regraAtiva, resPorRegra }
 
   function status(el, html, tipo){
     el.className = 'notice-banner' + (tipo ? ' '+tipo : '');
@@ -907,7 +1003,9 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
     trabalho = [];
     editando = false;
     ordemEditada = false;
+    estadoResultado = null;
     stampWrap.classList.remove('show');
+    if(regraCotasWrap) regraCotasWrap.innerHTML = '';
     areaResultado.innerHTML = '<p class="empty-hint">A tabela final aparecerá aqui após o processamento.</p>';
     linhaDownload.style.display = 'none';
   }
@@ -995,6 +1093,109 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
     }
   });
 
+  function aplicarRegraAtiva(){
+    if(!estadoResultado) return;
+    const { ed, li, comparacao, regraAtiva, resPorRegra } = estadoResultado;
+    const res = resPorRegra[regraAtiva];
+    editando = false;
+    trabalho = [];
+    ordemEditada = false;
+    linhasSaida = res.linhas.map(r=>{
+      const copia = Object.assign({}, r);
+      copia._id = ++seqId;
+      copia._semCadastroBase = !!copia._semCadastro;
+      return copia;
+    });
+    renderizar(res, ed, li, comparacao, regraAtiva);
+  }
+
+  function renderPainelRegraCotas(comparacao, regraAtiva){
+    if(!regraCotasWrap) return;
+    const temP13 = comparacao.casosParagrafo13 && comparacao.casosParagrafo13.length > 0;
+    if(!comparacao.temEfeitoDecreto && !temP13){
+      regraCotasWrap.innerHTML = '';
+      return;
+    }
+
+    let h = '<div class="regra-cotas-box">';
+    h += '<p class="regra-cotas-tit">Atenção — regra de reversão de cotas (Decreto Judiciário nº 527/2026)</p>';
+
+    if(comparacao.temEfeitoDecreto){
+      h += '<p class="regra-cotas-desc">Foram detectados candidatos enquadrados nas novas regras de reversão entre vagas reservadas '
+        + '(<strong>§ 11</strong>: indígena &rarr; pretos e pardos; <strong>§ 12</strong>: sem indígenas nem pretos e pardos &rarr; PcD e, por último, ampla). '
+        + 'Escolha abaixo qual ordem deseja usar no arquivo do Hércules:</p>';
+
+      const revComEfeito = comparacao.reversoes.filter(r=> r.posOriginal !== r.posDecreto);
+      const revLista = revComEfeito.length ? revComEfeito : comparacao.reversoes;
+      if(revLista.length){
+        h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Reversões aplicadas pelo Decreto nº 527/2026:</strong></p>';
+        h += '<ul class="regra-cotas-lista">';
+        revLista.slice(0, 12).forEach(r=>{
+          const de = TJPRCore.ROTULO_TIPO_VAGA[r.tipo] || r.tipo;
+          const para = TJPRCore.ROTULO_TIPO_VAGA[r.lista] || r.lista;
+          const mov = (r.posOriginal && r.posDecreto && r.posOriginal !== r.posDecreto)
+            ? ' — ' + r.nome + ' (' + r.posOriginal + 'ª → ' + r.posDecreto + 'ª)'
+            : ' — ' + r.nome + ' (mantida na ' + r.posDecreto + 'ª)';
+          h += '<li>Vaga ' + r.vaga + ' (' + esc(de) + ' → ' + esc(para) + ', ' + esc(r.paragrafo) + ')' + esc(mov) + '</li>';
+        });
+        if(revLista.length > 12) h += '<li>… e mais ' + (revLista.length - 12) + ' reversão(ões)</li>';
+        h += '</ul>';
+      }
+
+      const subiram = comparacao.mudancas.filter(m=> m.de && m.para && m.para < m.de);
+      const outros = comparacao.mudancas.filter(m=> !(m.de && m.para && m.para < m.de));
+      h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Resumo das posições alteradas (' + comparacao.mudancas.length + ' candidato(s)):</strong></p>';
+      h += '<ul class="regra-cotas-lista">';
+      subiram.concat(outros).slice(0, 10).forEach(m=>{
+        h += '<li>' + esc(m.nome) + ': ' + m.de + 'ª &rarr; ' + m.para + 'ª</li>';
+      });
+      if(comparacao.mudancas.length > 10) h += '<li>… e mais ' + (comparacao.mudancas.length - 10) + ' candidato(s)</li>';
+      h += '</ul>';
+
+      h += '<div class="regra-cotas-opcoes" role="radiogroup" aria-label="Regra de classificação das cotas">';
+      h += '<label class="regra-cotas-opcao' + (regraAtiva==='decreto527' ? ' ativa' : '') + '">'
+        + '<input type="radio" name="rhRegraCotas" value="decreto527"' + (regraAtiva==='decreto527' ? ' checked' : '') + '>'
+        + '<span class="regra-cotas-opcao-texto"><strong>Classificação ajustada (Decreto nº 527/2026)</strong>'
+        + 'Aplica as reversões entre cotas previstas nos §§ 11 e 12.</span></label>';
+      h += '<label class="regra-cotas-opcao' + (regraAtiva==='original' ? ' ativa' : '') + '">'
+        + '<input type="radio" name="rhRegraCotas" value="original"' + (regraAtiva==='original' ? ' checked' : '') + '>'
+        + '<span class="regra-cotas-opcao-texto"><strong>Regra original (sem reversão entre cotas)</strong>'
+        + 'Vagas reservadas sem candidato revertem direto para a ampla concorrência.</span></label>';
+      h += '</div>';
+
+      if(regraAtiva==='decreto527'){
+        h += '<p class="regra-cotas-nota">As linhas destacadas em amarelo na tabela abaixo mudaram de posição em relação à regra original (o destaque aparece só na tela, não vai para o CSV).</p>';
+      }
+    }
+
+    if(temP13){
+      const vagasTxt = comparacao.casosParagrafo13.slice(0, 8).map(c=> 'vaga ' + c.vaga + (c.nome ? ' (' + c.nome + ')' : '')).join(', ');
+      h += '<p class="regra-cotas-desc" style="margin-top:' + (comparacao.temEfeitoDecreto ? '12px' : '0') + ';margin-bottom:0;">'
+        + '<strong style="color:var(--stamp-red)">Atenção (§ 13 do Decreto nº 527/2026):</strong> faltaram candidatos na tabela de Ampla Concorrência para todas as vagas Gerais '
+        + '(' + esc(vagasTxt) + (comparacao.casosParagrafo13.length > 8 ? '…' : '') + '). '
+        + 'O § 13 prevê a reversão das vagas remanescentes da ampla para candidatos pretos e pardos e indígenas, observada a proporcionalidade. '
+        + 'A ferramenta apenas alerta e não reordena automaticamente — confira e, se necessário, ajuste em “Reordenar / editar linhas”.</p>';
+    }
+
+    h += '</div>';
+    regraCotasWrap.innerHTML = h;
+
+    Array.prototype.forEach.call(regraCotasWrap.querySelectorAll('input[name="rhRegraCotas"]'), function(inp){
+      inp.addEventListener('change', function(){
+        if(!estadoResultado || !inp.checked) return;
+        const nova = inp.value;
+        if(nova === estadoResultado.regraAtiva) return;
+        if((editando || ordemEditada) && !confirm('Trocar a regra de classificação descarta as edições manuais feitas na tabela. Continuar?')){
+          const atual = regraCotasWrap.querySelector('input[name="rhRegraCotas"][value="' + estadoResultado.regraAtiva + '"]');
+          if(atual) atual.checked = true;
+          return;
+        }
+        estadoResultado.regraAtiva = nova;
+        aplicarRegraAtiva();
+      });
+    });
+  }
+
   btnProcessar.addEventListener('click', ()=>{
     const ed = lerQuadroEdital(edTexto.value);
     const li = lerQuadroLista(liTexto.value);
@@ -1002,18 +1203,17 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
     if(totalEd===0){ alert('Nenhum candidato reconhecido no quadro do Passo 1. Cada linha deve trazer ORDEM, NOME e NOTA.'); return; }
     if(li.registros.length===0){ alert('Nenhum inscrito reconhecido no quadro do Passo 2.'); return; }
 
-    const chamada = montarChamamento(ed.tabelas);
-    const res = cruzar(chamada, li.registros);
-    // reprocessar recomeça do zero: a edição anterior era sobre outros dados
-    editando = false;
-    trabalho = [];
-    ordemEditada = false;
-    linhasSaida = res.linhas.map(r=>{
-      r._id = ++seqId;
-      r._semCadastroBase = !!r._semCadastro;
-      return r;
-    });
-    renderizar(res, ed, li);
+    const comparacao = compararChamamento(ed.tabelas);
+    const resPorRegra = {
+      decreto527: cruzar(comparacao.decreto527, li.registros),
+      original:   cruzar(comparacao.original, li.registros)
+    };
+    estadoResultado = {
+      ed, li, comparacao,
+      regraAtiva: 'decreto527',
+      resPorRegra
+    };
+    aplicarRegraAtiva();
   });
 
   function lista(itens, render, limite){
@@ -1024,11 +1224,14 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
       + '</ul>';
   }
 
-  function renderizar(res, ed, li){
+  function renderizar(res, ed, li, comparacao, regraAtiva){
+    const temDecreto = !!(comparacao && comparacao.temEfeitoDecreto);
+    const temP13 = !!(comparacao && comparacao.casosParagrafo13 && comparacao.casosParagrafo13.length);
     const problemas = res.semCorrespondencia.length + res.aproximados.length + res.divergenciasCota.length
       + res.modalidadesDesconhecidas.length + res.cpfsSuspeitos.length + res.semCelular.length
       + res.avisosVS.length + res.avisosChamada.length + ed.naoReconhecidas.length + li.naoReconhecidas.length
-      + res.encaixados.length + res.empates.length;
+      + res.encaixados.length + res.empates.length
+      + (temDecreto ? 1 : 0) + (temP13 ? 1 : 0);
 
     stampWrap.classList.add('show');
 
@@ -1041,6 +1244,17 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
       stampBadge.classList.add('warn');
       stampBadge.textContent = 'REVISAR';
       let h = '<strong>'+res.linhas.length+' candidato(s)</strong> na classificação final — confira os pontos abaixo antes de importar.';
+
+      if(temDecreto){
+        const modoTxt = regraAtiva==='decreto527'
+          ? 'Classificação ajustada pelo Decreto nº 527/2026 aplicada'
+          : 'Regra original selecionada (sem as reversões do Decreto nº 527/2026)';
+        h += '<br><br><strong style="color:var(--stamp-red)">Regra de reversão de cotas (Decreto nº 527/2026)</strong> — '
+          + esc(modoTxt) + ' (' + comparacao.mudancas.length + ' posição(ões) diferente(s)). Veja o detalhamento e alterne a regra no quadro logo abaixo.';
+      }
+      if(temP13){
+        h += '<br><strong style="color:var(--stamp-red)">Possível caso do § 13 (Decreto nº 527/2026)</strong> — faltaram candidatos na tabela de Ampla Concorrência para todas as vagas Gerais; veja os detalhes no quadro abaixo (nenhuma reordenação automática foi aplicada para o § 13).';
+      }
 
       if(res.semCorrespondencia.length){
         h += '<br><br><strong style="color:var(--stamp-red)">'+res.semCorrespondencia.length
@@ -1106,6 +1320,7 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
       stampText.innerHTML = h;
     }
 
+    if(comparacao) renderPainelRegraCotas(comparacao, regraAtiva);
     renderTabela();
   }
 
@@ -1118,12 +1333,19 @@ if(typeof document !== 'undefined' && document.getElementById('btnProcessar')){
     'E-mail':'200px', 'Telefone celular':'118px', 'Telefone fixo':'118px'
   };
 
+  function classeLinhaTela(r){
+    const cls = [];
+    if(r._semCadastro) cls.push('unmatched');
+    else if(r._mudouCota && estadoResultado && estadoResultado.regraAtiva==='decreto527') cls.push('cota-ajustada');
+    return cls.length ? ' class="'+cls.join(' ')+'"' : '';
+  }
+
   function tabelaConferencia(linhas){
     let h = '<div class="table-scroll"><table><thead><tr>'
       + COLS_CONF.map(c=>'<th'+(confOnly[c]?' style="background:#e7edef;"':'')+'>'+esc(c)+'</th>').join('')
       + '</tr></thead><tbody>';
     linhas.forEach(r=>{
-      h += '<tr'+(r._semCadastro?' class="unmatched"':'')+'>'
+      h += '<tr'+classeLinhaTela(r)+'>'
         + COLS_CONF.map(c=>'<td'+(confOnly[c]?' style="background:#f2f6f7;"':'')+'>'+esc(r[c]||'')+'</td>').join('')
         + '</tr>';
     });
@@ -1403,7 +1625,7 @@ window.RH = {
   chaveNome, fmtNota, normalizarCPF, agruparLinhas, linhasDasPaginas,
   reconhecerEdital, editalParaTexto, reconhecerLista, listaParaTexto,
   lerQuadroEdital, lerQuadroLista, registroDaLinhaLista, extrairTelefone,
-  ORDEM_VAGAS, tipoDaVaga, montarChamamento, modalidadeParaCotas,
+  ORDEM_VAGAS, tipoDaVaga, montarChamamento, compararChamamento, modalidadeParaCotas,
   cruzar, gerarCSV, COLS_CSV, COLS_CONF,
   renumerarClassificacao, linhaManualVazia, normalizarLinhaEditada, assinaturaCSV
 };

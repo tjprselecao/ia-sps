@@ -53,6 +53,7 @@
 │   ├── resultado_final_unidades_limpeza.sql   rodar uma vez após a v3.24
 │   └── vagas_estado.sql
 ├── deprecados/                  Arquivos tirados de uso (não referenciar). Ver LEIAME.md
+├── backup/pre-decreto-527/      Cópia congelada do portal na v3.32.3 (pré-Decreto nº 527/2026, para rollback/consulta). Ver LEIAME.md
 ├── ferramentas-site/            Páginas autônomas fora do portal e do versionamento (lancanota.html). Ver LEIAME.md
 │
 ├── AGENTS.md  GEMINI.md  docs/  Instruções e documentação para IA e pessoas

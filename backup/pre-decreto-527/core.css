@@ -1,0 +1,1580 @@
+/*
+  core.css — estilo institucional compartilhado (TJPR / Seção de Processo Seletivo)
+  Usado por todas as ferramentas (Ponto XX) e pelo índice. Referenciar sempre por
+  caminho relativo: <link rel="stylesheet" href="core.css">
+  100% offline: nenhuma fonte, imagem ou script é carregado por URL externa.
+*/
+
+:root{
+  /* Cores institucionais oficiais do TJPR (Manual de Uso da Marca) */
+  --navy: #002a3a;      /* Pantone 303 C — cor primária */
+  --navy-light: #0d4658;
+  --teal: #008c95;      /* Pantone 321 C — cor secundária */
+  --mint: #49c5b1;      /* Pantone 3258 C */
+  --gold: #eeb134;      /* Pantone 116 C */
+  --coral: #eb553b;     /* Pantone 2026 C */
+
+  --paper: #eef1f2;
+  --paper-dark: #dde4e6;
+  --ink: #14232a;
+  --ink-soft: #4d5e64;
+  --line: #c7d2d5;
+  --white: #ffffff;
+
+  /* aliases mantidos para o restante do CSS */
+  --seal: var(--navy);
+  --seal-light: var(--teal);
+  --stamp-red: var(--coral);
+}
+
+*{ box-sizing:border-box; }
+
+/* Normalização dos controles de formulário. Cada navegador aplica sua própria
+   folha de estilo em <button>/<input>/<select> — o Chrome, em particular, não
+   herda font-family nem line-height do body. Sem isto, botões e campos postos
+   lado a lado numa mesma linha saem com alturas diferentes (o alinhamento fica
+   certo no Safari/Firefox e escalonado no Chrome). */
+button, input, select{
+  font-family:'Barlow', system-ui, sans-serif;
+  margin:0;
+}
+button{ line-height:1.2; }
+
+body{
+  margin:0;
+  background:
+    radial-gradient(ellipse at top left, rgba(255,255,255,0.25), transparent 60%),
+    var(--paper);
+  color:var(--ink);
+  font-family:'Barlow', system-ui, sans-serif;
+  padding:32px 16px 80px;
+}
+
+.sheet{
+  max-width:980px;
+  margin:0 auto;
+  background:var(--white);
+  border:1px solid var(--line);
+  box-shadow:0 1px 0 var(--line), 0 18px 40px -24px rgba(35,40,31,0.45);
+  position:relative;
+}
+
+.sheet::before{
+  content:"";
+  position:absolute; top:0; left:0; right:0; height:6px;
+  background:linear-gradient(90deg, var(--navy) 0%, var(--navy) 20%, var(--teal) 20%, var(--teal) 40%, var(--mint) 40%, var(--mint) 60%, var(--gold) 60%, var(--gold) 80%, var(--coral) 80%, var(--coral) 100%);
+}
+
+.institutional-header{
+  padding:22px 40px;
+  display:flex;
+  align-items:center;
+  gap:18px;
+  border-bottom:1px solid var(--line);
+  background:var(--white);
+}
+
+.institutional-header img{
+  height:52px;
+  width:auto;
+  flex-shrink:0;
+}
+
+.institutional-header .tjpr-fallback{
+  display:none;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700;
+  font-size:22px;
+  color:var(--navy);
+  letter-spacing:0.02em;
+  line-height:1;
+  flex-shrink:0;
+}
+.institutional-header .tjpr-fallback small{
+  display:block;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-weight:500;
+  font-size:9px;
+  letter-spacing:0.08em;
+  color:var(--ink-soft);
+  margin-top:2px;
+}
+
+.institutional-header .tjpr-name{
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12px;
+  color:var(--ink-soft);
+  line-height:1.4;
+  border-left:1px solid var(--line);
+  padding-left:18px;
+}
+.institutional-header .tjpr-name strong{
+  display:block;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:600;
+  font-size:14px;
+  color:var(--navy);
+  letter-spacing:0.01em;
+}
+/* cada linha da identificação (secretaria, seção) numa linha própria,
+   mantendo a formatação do bloco tjpr-name */
+.institutional-header .tjpr-name .tjpr-line{ display:block; }
+
+/* Sigla da unidade: passar o mouse (ou dar foco pelo teclado) mostra o nome
+   por extenso AO LADO. O balão é posicionado em absolute justamente para
+   surgir sem empurrar nada — o cabeçalho não pode "pular" ao passar o mouse. */
+.institutional-header .tjpr-sigla{
+  position:relative;
+  width:max-content;
+  cursor:help;
+  border-bottom:1px dotted var(--line);
+}
+.institutional-header .tjpr-sigla:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+.institutional-header .tjpr-sigla-tip{
+  position:absolute;
+  left:100%; top:50%;
+  transform:translateY(-50%);
+  margin-left:14px;
+  width:max-content; max-width:430px;
+  padding:9px 13px;
+  background:var(--navy);
+  color:var(--white);
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:11.5px;
+  font-weight:400;
+  line-height:1.45;
+  border-radius:7px;
+  box-shadow:0 6px 20px rgba(0,42,58,0.22);
+  opacity:0;
+  visibility:hidden;
+  transition:opacity .13s ease;
+  z-index:40;
+  /* selecionável de propósito: o nome por extenso serve para ser copiado e
+     colado num documento. Como o balão é FILHO da sigla, o mouse dentro dele
+     mantém o :hover do pai — o balão não some enquanto se arrasta a seleção. */
+  cursor:text;
+  user-select:text;
+  -webkit-user-select:text;
+}
+/* ponte invisível sobre o vão entre a sigla e o balão: sem ela, o ponteiro
+   perderia o hover no meio do caminho e o balão sumiria antes de ser alcançado */
+.institutional-header .tjpr-sigla-tip::before{
+  content:"";
+  position:absolute;
+  right:100%; top:0; bottom:0;
+  width:16px;
+}
+.institutional-header .tjpr-sigla:hover .tjpr-sigla-tip,
+.institutional-header .tjpr-sigla:focus-within .tjpr-sigla-tip,
+.institutional-header .tjpr-sigla:focus-visible .tjpr-sigla-tip{ opacity:1; visibility:visible; }
+
+/* telas estreitas: ao lado não cabe, então o balão desce para baixo da sigla */
+@media (max-width:900px){
+  .institutional-header .tjpr-sigla-tip{
+    left:0; top:100%;
+    transform:none;
+    margin:6px 0 0;
+    max-width:min(430px, 78vw);
+  }
+  /* com o balão embaixo, o vão a cobrir passa a ser o de cima */
+  .institutional-header .tjpr-sigla-tip::before{
+    right:auto; left:0;
+    top:auto; bottom:100%;
+    width:100%; height:8px;
+  }
+}
+
+/* Número da versão: é um <button> (abre o histórico de versões), mas não
+   deve parecer um botão — herda a aparência do rótulo que era antes, e só
+   se destaca ao passar o mouse. */
+.institutional-header .tjpr-version{
+  margin-left:auto;
+  padding:4px 8px;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12px;
+  font-weight:500;
+  color:var(--ink-soft);
+  flex-shrink:0;
+  background:none;
+  border:1px solid transparent;
+  border-radius:6px;
+  cursor:pointer;
+  transition:color .12s, border-color .12s, background .12s;
+}
+.institutional-header .tjpr-version:hover{
+  color:var(--navy);
+  border-color:var(--line);
+  background:var(--paper);
+}
+.institutional-header .tjpr-version:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+/* sem changelog carregado, volta a ser só um rótulo */
+.institutional-header .tjpr-version.sem-changelog{ cursor:default; }
+.institutional-header .tjpr-version.sem-changelog:hover{
+  color:var(--ink-soft); border-color:transparent; background:none;
+}
+
+/* ---------------- histórico de versões (changelog) ---------------- */
+.cl-overlay{
+  position:fixed; inset:0; z-index:200;
+  background:rgba(0,42,58,0.45);
+  display:flex; align-items:center; justify-content:center;
+  padding:24px;
+}
+.cl-caixa{
+  background:var(--white);
+  border-radius:10px;
+  box-shadow:0 18px 50px rgba(0,42,58,0.3);
+  width:100%; max-width:680px;
+  max-height:min(78vh, 760px);
+  display:flex; flex-direction:column;
+  overflow:hidden;
+}
+.cl-topo{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:16px;
+  padding:20px 24px 14px;
+  border-bottom:1px solid var(--line);
+  flex-shrink:0;
+}
+.cl-titulo{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:20px; font-weight:700; color:var(--navy); margin:0;
+}
+.cl-fechar{
+  background:none; border:1px solid var(--line); border-radius:6px;
+  width:30px; height:30px; flex-shrink:0;
+  color:var(--ink-soft); font-size:14px; line-height:1; cursor:pointer;
+}
+.cl-fechar:hover{ background:var(--paper); color:var(--navy); }
+.cl-versoes{
+  list-style:none; margin:0; padding:6px 24px 22px;
+  overflow-y:auto;
+}
+.cl-item{ padding:14px 0; border-bottom:1px solid var(--paper); }
+.cl-item:last-child{ border-bottom:none; }
+.cl-cab{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.cl-v{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700; font-size:14px; color:var(--navy);
+}
+.cl-tag{
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--white); background:var(--teal);
+  padding:2px 8px; border-radius:999px;
+}
+.cl-data{
+  margin-left:auto;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11px; color:var(--ink-soft);
+}
+.cl-tit{
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:13.5px; color:var(--ink); line-height:1.45; margin:4px 0 0;
+}
+.cl-lista{
+  margin:7px 0 0; padding-left:18px;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; color:var(--ink-soft); line-height:1.5;
+}
+.cl-lista li{ margin-bottom:3px; }
+/* a versão em uso ganha um filete na lateral, para ser achada de relance */
+.cl-item.cl-atual{
+  border-left:3px solid var(--teal);
+  padding-left:12px; margin-left:-15px;
+  background:#f4fbfa;
+}
+@media (max-width:600px){
+  .cl-overlay{ padding:12px; }
+  .cl-versoes{ padding:6px 16px 18px; }
+  .cl-topo{ padding:16px 16px 12px; }
+}
+
+.app-header{
+  background:var(--navy);
+  /* filete de acento na base do cabeçalho — mesma lógica do cartão da home;
+     a cor é definida por página (layout.js) a partir do registro da ferramenta */
+  border-bottom:4px solid var(--accent, var(--mint));
+}
+/* variante do índice: filete com as cinco cores institucionais, ecoando a faixa do topo da folha */
+.app-header.rainbow{ border-bottom:none; }
+.app-header.rainbow::after{
+  content:"";
+  display:block;
+  height:4px;
+  background:linear-gradient(90deg, var(--navy) 0 20%, var(--teal) 20% 40%, var(--mint) 40% 60%, var(--gold) 60% 80%, var(--coral) 80% 100%);
+}
+
+/* Navegação entre ferramentas: agora é navegação real entre páginas (<a>),
+   não troca de painel via JS — cada arquivo .html é uma ferramenta própria. */
+.tab-nav{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  gap:4px;
+  padding:0 40px;
+  border-bottom:1px solid rgba(255,255,255,0.14);
+  /* overflow visível: o menu suspenso precisa poder sair da barra sem ser cortado */
+  overflow:visible;
+}
+
+.tab-btn{
+  display:inline-block;
+  background:transparent;
+  border:none;
+  padding:15px 22px;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:600;
+  font-size:14px;
+  /* a barra mistura <a> e <button> com esta mesma classe: sem entrelinha
+     declarada os dois saem com alturas diferentes e a barra fica torta */
+  line-height:1.2;
+  letter-spacing:0.03em;
+  color:rgba(255,255,255,0.55);
+  text-decoration:none;
+  cursor:pointer;
+  border-bottom:3px solid transparent;
+  margin-bottom:-1px;
+  white-space:nowrap;
+  transition:color .15s ease, border-color .15s ease;
+}
+.tab-btn:hover{ color:rgba(255,255,255,0.85); }
+.tab-btn.active{ color:var(--white); border-bottom-color:var(--mint); }
+.tab-btn:focus-visible{ outline:2px solid var(--mint); outline-offset:-2px; }
+
+header{
+  padding:28px 40px 24px;
+}
+
+/* cabeçalho de página com selo de emoji — versão para o fundo azul-marinho */
+.page-header{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:28px 40px 24px;
+}
+.page-emoji{
+  flex-shrink:0;
+  width:56px; height:56px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:28px;
+  line-height:1;
+  background:#fffdf7;
+  border:1px solid rgba(255,255,255,0.28);
+  box-shadow:3px 3px 0 var(--accent, var(--mint));
+}
+.page-title-block{ min-width:0; }
+
+.tab-emoji{
+  font-size:13px;
+  margin-right:7px;
+  /* emojis coloridos destoariam do menu monocromático quando inativos;
+     tons de cinza por padrão, cor plena só na aba ativa/hover */
+  filter:grayscale(1);
+  opacity:0.75;
+  transition:filter .15s ease, opacity .15s ease;
+}
+.tab-btn:hover .tab-emoji,
+.tab-btn.active .tab-emoji{ filter:none; opacity:1; }
+
+/* ---- Menu suspenso por seção -------------------------------------------
+   Cada seção (Processo Seletivo, Residência) é um item principal do menu; as
+   ferramentas daquela seção aparecem como subitens ao passar o mouse. Em telas
+   de toque e via teclado, o clique/foco abre o mesmo painel (classe .open,
+   aplicada pelo layout.js). */
+.tab-group{ position:relative; display:flex; }
+
+.tab-parent{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  display:inline-flex;
+  align-items:center;
+}
+.tab-caret{
+  font-size:10px;
+  margin-left:7px;
+  opacity:0.7;
+  transition:transform .15s ease;
+}
+.tab-group:hover .tab-caret,
+.tab-group:focus-within .tab-caret,
+.tab-group.open .tab-caret{ transform:translateY(1px); opacity:1; }
+
+.tab-menu{
+  display:none;
+  position:absolute;
+  top:100%;
+  left:0;
+  z-index:80;
+  min-width:230px;
+  padding:6px 0;
+  background:var(--white);
+  border:1px solid var(--line);
+  border-top:3px solid var(--mint);
+  box-shadow:0 14px 28px -12px rgba(0,42,58,0.55);
+}
+.tab-group:hover .tab-menu,
+.tab-group:focus-within .tab-menu,
+.tab-group.open .tab-menu{ display:block; }
+
+.tab-menu-item{
+  --accent: var(--teal);
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:10px 18px;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:13.5px;
+  font-weight:500;
+  color:var(--ink);
+  text-decoration:none;
+  border-left:3px solid transparent;
+  white-space:nowrap;
+  transition:background .12s ease, border-color .12s ease, color .12s ease;
+}
+.tab-menu-item .tab-emoji{ font-size:15px; margin-right:10px; }
+.tab-menu-item:hover,
+.tab-menu-item:focus-visible{
+  background:#f3fafa;
+  border-left-color:var(--accent);
+  color:var(--navy);
+  outline:none;
+}
+.tab-menu-item.active{
+  border-left-color:var(--accent);
+  font-weight:600;
+  color:var(--navy);
+}
+/* emoji ganha cor plena ao passar o mouse (ou no item ativo) */
+.tab-menu-item:hover .tab-emoji,
+.tab-menu-item:focus-visible .tab-emoji,
+.tab-menu-item.active .tab-emoji{ filter:none; opacity:1; }
+
+/* ---- Blocos de seção do índice ----------------------------------------- */
+.tool-section{ margin-bottom:40px; }
+.tool-section:last-child{ margin-bottom:0; }
+
+.section-head{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding-bottom:12px;
+  border-bottom:2px solid var(--accent, var(--teal));
+  margin-bottom:14px;
+}
+.section-emoji{
+  flex-shrink:0;
+  width:42px; height:42px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:22px;
+  line-height:1;
+  background:#fffdf7;
+  border:1px solid var(--line);
+  box-shadow:2px 2px 0 var(--accent, var(--teal));
+}
+.section-head-text{ min-width:0; }
+.section-title{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:22px;
+  font-weight:700;
+  color:var(--ink);
+  margin:0;
+  line-height:1.2;
+}
+.section-desc{
+  font-size:13px;
+  color:var(--ink-soft);
+  line-height:1.6;
+  margin:0 0 18px;
+  max-width:760px;
+}
+
+/* Bloco informativo ("i" — como usar) no topo das ferramentas: mesma família
+   visual do notice-banner, com borda esquerda na cor de acento da página. */
+.step-info{
+  background:#f8fbfc;
+  border:1px solid var(--line);
+  border-left:4px solid var(--accent, var(--teal));
+  padding:18px 20px 8px;
+}
+
+.app-header .eyebrow{ color:var(--mint); }
+.app-header h1{ color:var(--white); }
+
+.placeholder-panel{
+  text-align:center;
+  padding:70px 20px;
+}
+.placeholder-panel .placeholder-tag{
+  display:inline-block;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11px;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  color:var(--teal);
+  border:1px solid var(--line);
+  padding:4px 12px;
+  margin-bottom:14px;
+}
+.placeholder-panel h2{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:22px;
+  font-weight:700;
+  color:var(--ink);
+  margin:0 0 8px;
+}
+.placeholder-panel p{
+  font-size:13.5px;
+  color:var(--ink-soft);
+  max-width:420px;
+  margin:0 auto;
+  line-height:1.6;
+}
+
+.eyebrow{
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--seal);
+  margin:0 0 6px;
+}
+
+h1{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:30px;
+  font-weight:700;
+  margin:0;
+  line-height:1.15;
+}
+
+main{ padding:32px 40px 40px; }
+
+.step{ margin-bottom:34px; }
+
+.step-head{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  margin-bottom:10px;
+}
+
+/* Cabeçalho do bloco "Como funciona" (.step-info): layout.js liga o
+   colapsar/expandir sozinho em toda página que tiver .step-info, então só
+   o visual mora aqui. Margem negativa só compensa o padding que a própria
+   regra acrescenta — não depende do padding do .step-info pai. A cor do
+   hover usa --accent (definida por página conforme a ferramenta, ver
+   layout.js), então cada ferramenta já responde com a sua própria cor. */
+.step-info .step-head{
+  cursor:pointer;
+  user-select:none;
+  padding:6px 10px;
+  margin:-6px -10px 4px;
+  border-radius:7px;
+  transition:background .12s;
+}
+.step-info .step-head:hover{
+  background:rgba(0,42,58,0.06); /* cor simples de reserva, para navegadores sem color-mix() */
+  background:color-mix(in srgb, var(--accent, var(--teal)) 12%, transparent);
+}
+.step-info .step-head:hover .step-title{ color:var(--navy); }
+.step-info .step-head:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+.step-info-seta{ margin-left:auto; color:var(--ink-soft); font-size:12px; transition:transform .15s,color .12s; }
+.step-info .step-head:hover .step-info-seta{ color:var(--navy); }
+.step-info .step-head[aria-expanded="true"] .step-info-seta{ transform:rotate(180deg); }
+
+.step-num{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700;
+  font-size:15px;
+  color:var(--white);
+  background:var(--seal);
+  width:26px; height:26px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0;
+}
+
+.step-title{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:18px;
+  font-weight:600;
+  margin:0;
+}
+
+.step-desc{
+  font-size:13.5px;
+  color:var(--ink-soft);
+  margin:0 0 12px 36px;
+  line-height:1.5;
+}
+
+/* listas de instrução dentro dos blocos de passo — mesmo tamanho/entrelinha do texto padrão */
+.step-list{
+  font-size:13.5px;
+  color:var(--ink-soft);
+  line-height:1.5;
+  margin:0 0 12px 36px;
+  padding-left:18px;
+}
+.step-list li{ margin-bottom:4px; }
+
+textarea{
+  width:100%;
+  min-height:160px;
+  padding:14px;
+  border:1px solid var(--line);
+  background:#fffdf7;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:12.5px;
+  line-height:1.5;
+  color:var(--ink);
+  resize:vertical;
+}
+textarea:focus, input:focus, button:focus, select:focus{
+  outline:2px solid var(--seal-light);
+  outline-offset:2px;
+}
+
+.num-input{
+  display:block;
+  width:160px;
+  padding:10px 14px;
+  border:1px solid var(--line);
+  background:#fffdf7;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:14px;
+  color:var(--ink);
+  /* mesmo recuo dos demais elementos de passo (step-desc, upload-panel) */
+  margin-left:36px;
+}
+
+/* Texto de exemplo (placeholder) mais apagado que um valor real digitado —
+   usar em campos cujo placeholder é só um modelo de preenchimento, não um
+   valor sugerido a ser aceito como está. */
+.exemplo-input::placeholder{
+  color:var(--ink-soft);
+  opacity:0.55;
+  font-style:italic;
+}
+
+/* Botão compacto de calendário, ao lado de um campo de data com máscara
+   (ver ativarBotaoCalendario em residencia_convocacao_logic.js). */
+.date-pick-btn{
+  flex:0 0 auto;
+  align-self:stretch;
+  width:38px;
+  min-height:34px;
+  padding:0;
+  border:1px solid var(--line);
+  background:#fffdf7;
+  /* pilha com as fontes de emoji de cada sistema: sem elas o Chrome no Windows
+     cai na fonte padrão do botão, que não tem o glifo 📅, e o botão fica vazio */
+  font-family:'Segoe UI Emoji','Apple Color Emoji','Noto Color Emoji',
+              'Segoe UI Symbol', system-ui, sans-serif;
+  font-size:15px;
+  line-height:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+.date-pick-btn:hover{ background:var(--teal); border-color:var(--teal); }
+
+/* Tabela de formatação simples: bordas de 1pt em preto, texto puro, sem
+   estilização decorativa (usada por ferramentas que exigem tabela "limpa"
+   para colar em Word/Excel, ex: Ponto 20). */
+.simple-table-wrap{ overflow-x:auto; }
+table.simple-table{
+  border-collapse:collapse;
+  width:100%;
+}
+table.simple-table th,
+table.simple-table td{
+  border:1pt solid #000000;
+  padding:6px 10px;
+  text-align:left;
+}
+table.simple-table th{
+  font-weight:700;
+}
+table.simple-table tr.p20-unmatched td{
+  background:#f7e9e4;
+}
+
+.file-row{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  flex-wrap:wrap;
+}
+
+.file-btn{
+  font-family:'Barlow', system-ui, sans-serif;
+  font-weight:500;
+  font-size:13.5px;
+  padding:10px 18px;
+  background:var(--ink);
+  color:var(--white);
+  border:none;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+}
+.file-btn:hover{ background:var(--seal); }
+input[type=file]{ display:none; }
+.file-name{
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:12.5px;
+  color:var(--ink-soft);
+}
+
+.run-btn{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700;
+  font-size:16px;
+  letter-spacing:0.02em;
+  padding:14px 28px;
+  background:var(--seal);
+  color:var(--white);
+  border:none;
+  cursor:pointer;
+  width:100%;
+}
+.run-btn:hover{ background:var(--seal-light); }
+.run-btn:disabled{ background:#a7a290; cursor:not-allowed; }
+
+/* Painel que agrupa a escolha de arquivo dentro de um passo (ex.: Ponto 26). */
+.upload-panel{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:14px 20px;
+  border:1px solid var(--line);
+  background:#fbfdfd;
+  padding:16px 20px;
+  margin:4px 0 0 36px;
+}
+
+/* Ação secundária/alternativa a um fluxo principal (ex.: "colar manualmente"
+   como alternativa ao upload): texto explicativo + botão-link lado a lado. */
+.alt-action{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px 14px;
+  margin:14px 0 0 36px;
+  font-size:13px;
+  color:var(--ink-soft);
+  line-height:1.5;
+}
+
+.link-btn{
+  font-family:'Barlow', system-ui, sans-serif;
+  font-weight:600;
+  font-size:12.5px;
+  letter-spacing:0.01em;
+  color:var(--teal);
+  background:none;
+  border:1px solid var(--teal);
+  padding:7px 14px;
+  cursor:pointer;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.link-btn:hover{ background:var(--teal); color:var(--white); }
+
+/* Painel revelado sob demanda dentro de um passo (ex.: campo de colagem
+   manual). Separado visualmente por um traço. */
+.collapse-panel{
+  margin:16px 0 0 36px;
+  padding-top:16px;
+  border-top:1px dashed var(--line);
+}
+
+/* Aviso/status inline dentro de um passo.
+   Uso: class="notice-banner" (neutro/andamento) | "notice-banner ok" (sucesso)
+   | "notice-banner warn" (atenção/erro). */
+.notice-banner{
+  margin:14px 0 0 36px;
+  padding:12px 16px;
+  border-left:4px solid var(--teal);
+  background:#f3fafa;
+  font-size:13px;
+  color:var(--ink-soft);
+  line-height:1.55;
+}
+.notice-banner strong{ color:var(--ink); }
+.notice-banner.ok{ border-left-color:var(--mint); background:#f2faf8; }
+.notice-banner.warn{ border-left-color:var(--coral); background:#fdf3f1; }
+
+/* Recuo padrão para conteúdo sob o cabeçalho numerado de um passo (mesma
+   coluna do step-desc/upload-panel) — usar para textareas, botões etc. */
+.step-content{ margin-left:36px; }
+
+/* Bloco de assinatura do chefe da unidade (Ponto 20): painel com o texto
+   institucional e botão de cópia lado a lado. */
+.sig-block{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:16px;
+  margin-left:36px;
+  border:1px solid var(--line);
+  border-left:4px solid var(--accent, var(--teal));
+  background:#fffdf7;
+  padding:18px 20px;
+}
+.sig-text{
+  font-size:13px;
+  color:var(--ink-soft);
+  line-height:1.6;
+  margin:0;
+  text-align:center;
+}
+.sig-text strong{ color:var(--ink); }
+
+@media (max-width:600px){
+  .upload-panel, .alt-action, .collapse-panel, .notice-banner, .num-input,
+  .step-content, .sig-block{ margin-left:0; }
+}
+
+.divider{
+  border:none;
+  border-top:1px dashed var(--line);
+  margin:32px 0;
+}
+
+.stamp-wrap{
+  display:none;
+  align-items:center;
+  gap:18px;
+  margin-bottom:22px;
+  padding:16px 18px;
+  border:1px solid var(--line);
+  background:#fffdf7;
+  flex-wrap:wrap;
+}
+.stamp-wrap.show{ display:flex; }
+
+.stamp{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700;
+  font-size:13px;
+  letter-spacing:0.06em;
+  color:var(--seal);
+  border:3px solid var(--seal);
+  border-radius:50%;
+  width:74px; height:74px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  text-transform:uppercase;
+  transform:rotate(-8deg);
+  flex-shrink:0;
+  line-height:1.15;
+}
+.stamp.warn{
+  color:var(--stamp-red);
+  border-color:var(--stamp-red);
+}
+
+.stamp-text{
+  font-size:13.5px;
+  color:var(--ink-soft);
+  line-height:1.5;
+}
+.stamp-text strong{ color:var(--ink); }
+
+.warn-list{
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:12px;
+  color:var(--stamp-red);
+  margin:6px 0 0;
+  padding-left:18px;
+}
+.warn-list li{ margin-bottom:3px; }
+
+.table-scroll{
+  overflow-x:auto;
+  border:1px solid var(--line);
+  max-height:480px;
+  overflow-y:auto;
+}
+
+table{
+  border-collapse:collapse;
+  width:100%;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11.5px;
+  white-space:nowrap;
+}
+
+thead th{
+  position:sticky; top:0;
+  background:var(--ink);
+  color:var(--white);
+  text-align:left;
+  padding:9px 10px;
+  font-weight:500;
+  letter-spacing:0.02em;
+  border-right:1px solid rgba(255,255,255,0.12);
+}
+
+tbody td{
+  padding:7px 10px;
+  border-bottom:1px solid var(--paper-dark);
+  border-right:1px solid var(--paper-dark);
+}
+
+tbody tr:nth-child(even){ background:#fbfaf4; }
+tbody tr.unmatched{ background:#f7e9e4; }
+tbody tr.unmatched td:first-child{ box-shadow: inset 3px 0 0 var(--stamp-red); }
+
+/* Grade de candidatos do Gerador de Convocação (Residência): sem cor por
+   linha — o aviso já fica na lista de pontos a conferir abaixo da tabela. */
+table.cv-grade-table tbody tr:nth-child(even),
+table.cv-grade-table tbody tr.unmatched{ background:none; }
+table.cv-grade-table tbody tr.unmatched td:first-child{ box-shadow:none; }
+
+/* Blocos separados do edital gerado (Gerador de Convocação): cada bloco tem
+   rótulo + botão de copiar próprios, pensados para colar em campos
+   diferentes do Athos (numeração, conteúdo, assinatura etc.). */
+.cv-bloco{ margin-bottom:24px; }
+.cv-bloco-head{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:12px; margin-bottom:8px;
+}
+.cv-bloco-tit{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700; font-size:13.5px; letter-spacing:0.03em;
+  text-transform:uppercase; color:var(--ink-soft); margin:0;
+}
+.cv-bloco-conteudo{
+  border:1px solid var(--line); background:#fff;
+  padding:22px 26px; overflow-x:auto; max-width:100%;
+}
+
+.download-row{
+  margin-top:22px;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  flex-wrap:wrap;
+}
+
+.download-btn{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700;
+  font-size:15px;
+  padding:13px 26px;
+  background:var(--stamp-red);
+  color:var(--white);
+  border:none;
+  cursor:pointer;
+}
+.download-btn:hover{ background:#722525; }
+.download-btn:disabled{ background:#a7a290; cursor:not-allowed; }
+
+.count-note{
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:12px;
+  color:var(--ink-soft);
+}
+
+.empty-hint{
+  font-size:13px;
+  color:var(--ink-soft);
+  font-style:italic;
+  padding:18px 0;
+}
+
+/* Cartões de ferramenta usados no índice.
+   Cada cartão recebe uma cor institucional via --accent (definida inline pelo
+   layout.js a partir do registro em ferramentas.js), ecoando a barra de cinco
+   cores do topo da folha. Cantos retos e traço fino, coerentes com o restante
+   da identidade. */
+.tool-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(250px, 1fr));
+  gap:18px;
+}
+.tool-card{
+  --accent: var(--teal);
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  border:1px solid var(--line);
+  border-top:none;
+  padding:20px 20px 16px;
+  text-decoration:none;
+  color:inherit;
+  background:var(--white);
+  transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+/* filete de acento no topo — mesma linguagem da faixa institucional da folha */
+.tool-card::before{
+  content:"";
+  position:absolute; top:0; left:0; right:0; height:4px;
+  background:var(--accent);
+}
+.tool-card:hover{
+  border-color:var(--accent);
+  box-shadow:0 10px 22px -10px rgba(0,42,58,0.35);
+  transform:translateY(-2px);
+}
+.tool-card:focus-visible{
+  outline:2px solid var(--seal-light);
+  outline-offset:2px;
+}
+
+.tool-card-top{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:14px;
+}
+/* selo quadrado do emoji — remete a um carimbo/selo de protocolo */
+.tool-card-emoji{
+  flex-shrink:0;
+  width:46px; height:46px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:24px;
+  line-height:1;
+  background:#fffdf7;
+  border:1px solid var(--line);
+  box-shadow:2px 2px 0 var(--paper-dark);
+}
+.tool-card:hover .tool-card-emoji{
+  border-color:var(--accent);
+  box-shadow:2px 2px 0 var(--accent);
+}
+.tool-card .tool-card-tag{
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  color:var(--teal);
+  margin:0;
+}
+.tool-card h2{
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:18px;
+  font-weight:700;
+  margin:0 0 6px;
+  color:var(--ink);
+  line-height:1.25;
+}
+.tool-card .tool-card-desc{
+  font-size:13px;
+  color:var(--ink-soft);
+  margin:0;
+  line-height:1.55;
+}
+
+.tool-card.disabled{
+  opacity:0.6;
+  pointer-events:none;
+  border-style:dashed;
+  background:#fbfcfc;
+}
+.tool-card.disabled::before{ background:var(--line); }
+.tool-card.disabled .tool-card-emoji{
+  filter:grayscale(1);
+  box-shadow:none;
+}
+
+/* Cartão especial: único cartão "Em breve" que aceita cliques — usado pela
+   função secreta em layout.js. Os demais cartões desabilitados (inclusive o
+   equivalente em jogos.html) continuam com pointer-events:none acima. Não
+   usamos cursor:pointer para não denunciar visualmente que é clicável. */
+#ferramentasEmBreveCard{
+  pointer-events:auto;
+  cursor:default;
+}
+
+/* Número de contagem regressiva exibido brevemente a cada clique no cartão
+   secreto acima (10, 9, 8, ... 1) — ver wireSecretCounter em layout.js. */
+.secret-countdown{
+  position:absolute;
+  top:8px; right:10px;
+  font-family:'IBM Plex Mono','Consolas',monospace;
+  font-size:22px;
+  font-weight:700;
+  color:var(--coral);
+  opacity:0;
+  pointer-events:none;
+  user-select:none;
+}
+.secret-countdown.flash{
+  animation:secretCountdownPop 600ms ease-out;
+}
+@keyframes secretCountdownPop{
+  0%{ opacity:0; transform:translateY(4px) scale(0.85); }
+  15%{ opacity:1; transform:translateY(0) scale(1.15); }
+  30%{ transform:scale(1); }
+  75%{ opacity:1; }
+  100%{ opacity:0; transform:translateY(-6px) scale(0.9); }
+}
+
+/* Header fixo miniaturizado: aparece quando o cabeçalho principal sai de
+   vista ao rolar. Só navegação + botão "Topo"; sem faixa colorida, apenas o
+   destaque (sublinhado) da ferramenta ativa. Montado pelo layout.js. */
+.mini-header{
+  position:fixed;
+  top:0; left:0; right:0;
+  z-index:60;
+  background:var(--navy);
+  transform:translateY(-100%);
+  transition:transform .25s ease;
+  box-shadow:0 8px 20px -10px rgba(0,42,58,0.55);
+}
+.mini-header.show{ transform:translateY(0); }
+.mini-header-inner{
+  max-width:980px;
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 16px;
+}
+.mini-header .tab-nav{
+  flex:1;
+  border-bottom:none;
+  padding:0;
+  flex-wrap:nowrap;
+  overflow:visible;
+}
+.mini-header .tab-btn{ padding:12px 16px; }
+.top-btn{
+  flex-shrink:0;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:600;
+  font-size:12.5px;
+  letter-spacing:0.03em;
+  color:var(--white);
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.28);
+  padding:7px 14px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .15s ease;
+}
+.top-btn:hover{ background:rgba(255,255,255,0.2); }
+.top-btn:focus-visible{ outline:2px solid var(--mint); outline-offset:2px; }
+
+footer{
+  text-align:center;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:11px;
+  color:var(--ink-soft);
+  padding:20px;
+  letter-spacing:0.04em;
+}
+
+/* ============================================================
+   Caixa flutuante de rascunho — fixa no canto inferior direito,
+   sempre ao alcance enquanto o usuário rola a página (Ponto 18).
+   Recolhe para uma aba estreita quando atrapalha a leitura.
+   ============================================================ */
+.float-draft{
+  position:fixed;
+  right:18px; bottom:18px;
+  z-index:60;
+  width:232px;
+  background:var(--white);
+  border:1px solid var(--line);
+  border-top:3px solid var(--teal);
+  box-shadow:0 12px 30px -14px rgba(35,40,31,0.55);
+  font-family:'Barlow', system-ui, sans-serif;
+}
+.float-draft-head{
+  display:flex; align-items:center; justify-content:space-between;
+  gap:8px; padding:9px 12px;
+  border-bottom:1px solid var(--paper-dark);
+  background:#fbfdfd;
+}
+.float-draft-tit{
+  margin:0;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700; font-size:12.5px; letter-spacing:0.05em;
+  text-transform:uppercase; color:var(--ink-soft);
+}
+.float-draft-toggle{
+  border:none; background:none; cursor:pointer;
+  font-size:15px; line-height:1; padding:2px 6px; color:var(--ink-soft);
+}
+.float-draft-toggle:hover{ color:var(--teal); }
+.float-draft-body{ padding:10px 12px 12px; }
+.float-draft-body .link-btn{ display:block; width:100%; margin-bottom:6px; text-align:center; }
+.float-draft-nota{
+  margin:6px 0 0;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:10.5px; line-height:1.45; color:var(--ink-soft);
+}
+.float-draft.collapsed{ width:auto; }
+.float-draft.collapsed .float-draft-body{ display:none; }
+.float-draft.collapsed .float-draft-head{ border-bottom:none; }
+
+@media print{ .float-draft{ display:none; } }
+
+/* ============================================================
+   Grade remanejável por arrastar e soltar (Ponto 18)
+   ============================================================ */
+.drag-handle{
+  cursor:grab;
+  border:1px solid transparent;
+  background:none;
+  color:var(--line);
+  font-size:15px; line-height:1;
+  padding:4px 5px;
+  border-radius:2px;
+}
+.drag-handle:hover{ color:var(--teal); border-color:var(--line); background:#f4fafa; }
+.drag-handle:focus-visible{ outline:2px solid var(--teal); outline-offset:1px; }
+.drag-handle:active{ cursor:grabbing; }
+
+/* As três grades remanejáveis do portal compartilham exatamente estas marcas:
+   a linha em trânsito esmaece e a linha de destino ganha um filete no lado por
+   onde a solta vai entrar. Vêm DEPOIS de tbody tr.unmatched para que, na grade
+   do Hércules, o filete de destino vença o traço vermelho da 1ª célula. */
+table.cv-grade-table tbody tr.row-dragging,
+table.rh-edit-table tbody tr.row-dragging,
+table.fluxo-table tbody tr.row-dragging{ opacity:0.4; }
+
+table.cv-grade-table tbody tr.drop-before td,
+table.rh-edit-table tbody tr.drop-before td,
+table.fluxo-table tbody tr.drop-before td{ box-shadow:inset 0 3px 0 var(--teal); }
+
+table.cv-grade-table tbody tr.drop-after td,
+table.rh-edit-table tbody tr.drop-after td,
+table.fluxo-table tbody tr.drop-after td{ box-shadow:inset 0 -3px 0 var(--teal); }
+
+/* Botão de excluir a linha, na última coluna da grade editável. */
+.row-del-btn{
+  border:1px solid transparent;
+  background:none;
+  color:var(--ink-soft);
+  font-size:13px; line-height:1;
+  padding:4px 7px;
+  cursor:pointer;
+  border-radius:2px;
+}
+.row-del-btn:hover{ color:var(--white); background:var(--stamp-red); border-color:var(--stamp-red); }
+
+/* ============================================================
+   Quadro de alocação por dia (Ponto 18)
+   O trabalho é: importar -> tudo cai em "A atribuir" -> criar datas e puxar
+   candidatos para elas. Cada dia é um bloco com tabela própria; arrastar entre
+   blocos realoca. Controles alinham pela BASE (align-items:flex-end): rótulo
+   em cima, campo embaixo — sem isso, campos com botão de calendário, caixas de
+   marcar e botões, de alturas diferentes, ficam escalonados na linha.
+   ============================================================ */
+.painel-nova-data{
+  display:flex; align-items:flex-end; flex-wrap:wrap; gap:14px 18px;
+  margin:12px 0 0 36px; padding:14px 16px;
+  border:1px solid var(--line); border-left:3px solid var(--teal);
+  background:#fbfdfd;
+}
+.campo-vert{
+  display:flex; flex-direction:column; gap:5px; min-width:0;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; color:var(--ink-soft);
+}
+/* Seletor de DESCENDENTE, não de filho direto: ativarBotaoCalendario reembrulha
+   o campo de data num <span>, e com "> input" a regra deixava de valer justo
+   nele — o campo ficava sem altura nem borda e destoava do resto da linha. */
+.campo-vert input[type=number],
+.campo-vert input[type=text],
+.campo-vert select{
+  height:34px; padding:6px 8px;
+  border:1px solid var(--line); background:var(--white);
+  font-family:'Barlow', system-ui, sans-serif; font-size:13px;
+  line-height:normal;
+}
+.campo-vert input[type=number]{ width:90px; text-align:center; }
+.campo-vert select{ min-width:132px; }
+/* Campo de data: ativarBotaoCalendario embrulha o input num <span class="campo-data-wrap">.
+   A largura declarada aqui precisa comportar campo + botão 📅; se o conjunto não
+   couber, o botão vaza do rótulo e fica ESCONDIDO por baixo do controle seguinte
+   (era o que acontecia no Chrome). Daí o min-width:0 no input, para ele encolher. */
+.campo-data{ width:164px; }
+.campo-data > .campo-data-wrap{
+  display:flex; align-items:stretch; gap:6px; width:100%;
+}
+.campo-data .campo-data-wrap > input[type=text]{
+  flex:1 1 auto; width:auto; min-width:0;
+}
+.campo-data input[type=text]{ text-align:center; }
+/* Campo de horário: mesmo arranjo do campo de data, com o botão 🕐 (ver
+   ativarBotaoRelogio). A largura comporta "14h00min" mais o botão. */
+.campo-hora{ width:152px; }   /* comporta o campo, o botão 🕐 e o "Ex: 14h00min" */
+.campo-hora > .campo-data-wrap{
+  display:flex; align-items:stretch; gap:6px; width:100%;
+}
+.campo-hora .campo-data-wrap > input[type=text]{
+  flex:1 1 auto; width:auto; min-width:0;
+}
+.campo-hora input[type=text]{ text-align:center; }
+/* Versão reduzida do botão, para caber dentro da célula de uma tabela. */
+.date-pick-btn-mini{
+  width:26px; min-height:26px; font-size:12px;
+}
+
+/* Seletor de horário próprio (ver seletorHora em core.js). Cada coluna é uma
+   lista de rolagem comum — para no 00 e no 23/59, sem girar sem fim como a do
+   navegador — e a rolagem não vaza para a página. */
+.hora-pop{
+  position:absolute; z-index:200;
+  display:flex; gap:2px;
+  padding:8px;
+  background:var(--white);
+  border:1px solid var(--line);
+  box-shadow:0 6px 20px rgba(0,0,0,0.14);
+}
+.hora-col{ display:flex; flex-direction:column; min-width:56px; }
+.hora-col-tit{
+  margin:0 0 4px;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-size:10.5px; font-weight:700; letter-spacing:0.06em;
+  text-transform:uppercase; text-align:center; color:var(--ink-soft);
+}
+.hora-lista{
+  /* position:relative faz o offsetTop dos itens ser medido a partir da lista —
+     é o que a rolagem inicial (centralizar, em core.js) usa para abrir já no
+     horário do campo. Sem isso a conta sairia deslocada pelo título da coluna. */
+  position:relative;
+  max-height:176px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  border:1px solid var(--paper-dark);
+  background:#fffdf7;
+}
+.hora-item{
+  display:block; width:100%;
+  padding:5px 12px;
+  border:none; background:none;
+  font-family:'IBM Plex Mono', 'Consolas', monospace;
+  font-size:12.5px; color:var(--ink);
+  text-align:center; cursor:pointer;
+}
+.hora-item:hover{ background:var(--teal); color:var(--white); }
+.hora-item.sel{ background:var(--ink); color:var(--white); font-weight:700; }
+.painel-nova-data .link-btn,
+.bloco-dia .link-btn{ height:34px; padding:0 16px; }
+/* caixa de marcar e botão de rádio: alinham pela base, junto com os campos */
+.campo-check{
+  display:flex; align-items:center; gap:6px;
+  height:34px; white-space:nowrap;
+  font-family:'Barlow', system-ui, sans-serif; font-size:12.5px; color:var(--ink-soft);
+}
+
+.bloco-dia{
+  margin:18px 0 0 36px;
+  border:1px solid var(--line);
+  background:var(--white);
+}
+.bloco-dia.sem-dia{ border-style:dashed; background:#fbfaf4; }
+.bloco-dia-cab{
+  display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px 16px;
+  padding:12px 16px;
+  background:#eef7f7; border-bottom:1px solid var(--line);
+}
+.bloco-dia.sem-dia .bloco-dia-cab{ background:#f4f2e9; }
+.bloco-dia-tit{
+  margin:0; padding-bottom:8px;
+  font-family:'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight:700; font-size:15px; letter-spacing:0.03em;
+  text-transform:uppercase; color:var(--navy); white-space:nowrap;
+}
+.bloco-dia-qtd{
+  padding-bottom:9px; white-space:nowrap;
+  font-family:'IBM Plex Mono','Consolas',monospace;
+  font-size:11.5px; color:var(--ink-soft);
+}
+.bloco-dia-acoes{ margin-left:auto; padding-bottom:4px; }
+.bloco-dia-horarios{
+  display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px 16px;
+  padding:12px 16px; border-bottom:1px solid var(--paper-dark);
+  background:#fdfefe;
+}
+.bloco-dia-corpo{ padding:0; }
+.zona-vazia{
+  margin:0; padding:22px 16px; text-align:center;
+  border:1px dashed var(--line);
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; font-style:italic; color:var(--ink-soft);
+}
+.bloco-dia.drop-into{ border-color:var(--teal); box-shadow:0 0 0 2px rgba(0,140,149,0.18); }
+.bloco-dia.drop-into .zona-vazia{ border-color:var(--teal); background:#e6f5f5; }
+
+@media (max-width:600px){
+  .float-draft{ right:10px; bottom:10px; width:190px; }
+}
+
+@media (max-width:600px){
+  .tab-nav{ padding:0 20px 6px; }
+  .tab-btn{ padding:12px 14px; }
+  /* em telas estreitas o painel acompanha a largura disponível */
+  .tab-menu{ min-width:200px; }
+  .section-head{ gap:12px; }
+  .section-emoji{ width:36px; height:36px; font-size:19px; }
+  .section-title{ font-size:19px; }
+  header{ padding:26px 20px 18px; }
+  .page-header{ padding:24px 20px 18px; gap:14px; }
+  .page-emoji{ width:46px; height:46px; font-size:23px; }
+  main{ padding:24px 20px 32px; }
+  h1{ font-size:24px; }
+  .step-desc{ margin-left:0; }
+}
+
+/* ============================================================
+   Editor do Fluxo do Processo Seletivo
+   Quadro vivo, e não um relatório gerado: cada célula é um campo, a ordem é
+   remanejável e o resultado é gravado na nuvem para toda a equipe. Por isso a
+   grade segue a linguagem da grade do Ponto 18 (Barlow, texto que quebra em
+   várias linhas) e não a das tabelas de conferência (monoespaçada, uma linha
+   por registro).
+   ============================================================ */
+/* Página de folha larga. A grade tem seis colunas e textos longos: presa aos
+   980px da folha padrão, a coluna da fase e a da atividade ficavam espremidas.
+   Aqui a folha acompanha a janela e só a prosa continua na medida de leitura
+   confortável — texto corrido em 1600px não se lê. */
+body.pagina-larga .sheet{ max-width:none; }
+body.pagina-larga .mini-header-inner{ max-width:none; }
+body.pagina-larga main > .step-info,
+body.pagina-larga main > .step-desc{ max-width:980px; }
+
+.fluxo-barra{
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px;
+  margin-bottom:12px;
+}
+/* ação principal da barra (gravar para todos): mesmo desenho do link-btn,
+   preenchido — a barra tem vários botões e um deles precisa liderar */
+.link-btn.forte{ background:var(--teal); color:var(--white); }
+.link-btn.forte:hover{ background:var(--navy); border-color:var(--navy); }
+
+table.fluxo-table{
+  white-space:normal;
+  table-layout:fixed;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px;
+}
+table.fluxo-table tbody tr:nth-child(even){ background:none; }
+/* Tudo centrado na vertical: as linhas têm alturas muito diferentes (a coluna
+   Atividade manda na altura) e conteúdo colado no topo deixava a linha com
+   cara de vazia. */
+table.fluxo-table tbody td{ vertical-align:middle; }
+
+/* Célula da fase. A cor NÃO pinta a célula inteira: ela é o fundo do próprio
+   texto da fase, que cresce só o necessário — daí o bloco colorido acompanhar
+   o parágrafo em vez de varrer a linha toda. A letra é sempre branca. */
+.fluxo-fase{ padding:6px; }
+.fluxo-fase-linha{ display:flex; align-items:center; gap:7px; }
+.fluxo-cor{
+  flex:0 0 auto;
+  width:26px; height:26px; padding:0;
+  border:1px solid var(--line);
+  background:transparent; cursor:pointer;
+}
+/* Os campos editáveis da grade são divs com contenteditable, e não <textarea>.
+   Um textarea tem altura própria, que precisa ser medida e reaplicada a cada
+   mudança de largura da coluna; dentro de uma célula de tabela essa medição
+   não é confiável, e o campo acabava esticado até o pé da linha. Uma div se
+   dimensiona sozinha pelo conteúdo — sem medir nada — e é isso que faz o
+   vertical-align:middle da célula funcionar. */
+.fluxo-fase-nome{
+  flex:1 1 auto; min-width:0;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; font-weight:700;
+  line-height:1.35;
+  background:var(--fase, var(--navy));
+  color:var(--white);
+  border:1px solid transparent;
+  padding:7px 9px;
+  white-space:pre-wrap; overflow-wrap:anywhere;
+  cursor:text;
+}
+.fluxo-fase-nome:focus{ border-color:var(--white); outline:2px solid var(--seal-light); outline-offset:1px; }
+
+/* Campos de texto da grade: sem caixa em repouso — o quadro se lê como uma
+   tabela, e não como um formulário. A borda só aparece ao passar o mouse ou ao
+   focar, que é quando ela informa alguma coisa (aqui dá para digitar). */
+.fluxo-campo{
+  padding:5px 6px;
+  border:1px solid transparent;
+  background:transparent;
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; line-height:1.45; color:var(--ink);
+  white-space:pre-wrap; overflow-wrap:anywhere;
+  cursor:text;
+}
+.fluxo-campo.centro{ text-align:center; font-weight:600; }
+.fluxo-campo:hover{ border-color:var(--line); background:#fbfdfd; }
+.fluxo-campo:focus{
+  border-color:var(--teal); background:var(--white);
+  outline:2px solid var(--seal-light); outline-offset:-1px;
+}
+
+/* contenteditable não tem placeholder: o texto de exemplo vem do data-vazio. */
+.fluxo-campo:empty::before,
+.fluxo-fase-nome:empty::before{
+  content:attr(data-vazio);
+  opacity:0.55; font-style:italic; font-weight:500;
+}
+
+.fluxo-classe{
+  display:flex; align-items:center; gap:6px;
+  padding:2px 4px; border-radius:3px;
+  cursor:pointer; white-space:nowrap;
+  font-size:12px; font-weight:600; color:var(--ink-soft);
+}
+.fluxo-classe:hover{ background:#eef7f7; color:var(--ink); }
+.fluxo-classe input{ width:16px; height:16px; accent-color:var(--teal); cursor:pointer; flex:0 0 auto; }
+
+.fluxo-acoes{ display:flex; align-items:center; justify-content:center; gap:4px; flex-wrap:wrap; }
+.fluxo-mover{
+  width:28px; height:28px; padding:0;
+  border:1px solid var(--line); background:var(--white);
+  color:var(--navy); font-size:14px; line-height:1; cursor:pointer;
+}
+.fluxo-mover:hover:not(:disabled){ border-color:var(--teal); color:var(--teal); background:#f4fafa; }
+.fluxo-mover:disabled{ opacity:0.35; cursor:not-allowed; }
+
+/* Aviso flutuante de gravação. Fica fixo porque o salvamento é automático e
+   acontece enquanto a pessoa está rolando a tabela — um aviso no topo da
+   página passaria despercebido justamente quando falhasse. Vai à ESQUERDA
+   porque a direita é da caixa de cópia de segurança. */
+.fluxo-aviso{
+  position:fixed; left:18px; bottom:18px; z-index:70;
+  max-width:340px; padding:11px 15px;
+  background:var(--navy); color:var(--white);
+  border-left:4px solid var(--mint);
+  box-shadow:0 12px 30px -14px rgba(0,42,58,0.75);
+  font-family:'Barlow', system-ui, sans-serif;
+  font-size:12.5px; line-height:1.45;
+  opacity:0; transform:translateY(8px);
+  pointer-events:none; transition:opacity .2s ease, transform .2s ease;
+}
+.fluxo-aviso.aparece{ opacity:1; transform:translateY(0); }
+.fluxo-aviso.erro{ border-left-color:var(--coral); }
+
+@media print{
+  .fluxo-aviso, .fluxo-barra{ display:none !important; }
+}
+
+@media (max-width:600px){
+  /* em tela estreita o aviso e a caixa de cópia disputariam o mesmo canto:
+     o aviso sobe para o topo, onde nada mais flutua */
+  .fluxo-aviso{ left:10px; right:10px; top:10px; bottom:auto; max-width:none; }
+}
+
+@media (max-width:850px){
+  /* a grade tem seis colunas e não comprime bem: rola na horizontal em vez de
+     espremer a atividade numa coluna de poucos caracteres */
+  table.fluxo-table{ min-width:900px; }
+}
+
+@media (prefers-reduced-motion: reduce){
+  * { transition:none !important; }
+}

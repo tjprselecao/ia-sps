@@ -50,6 +50,7 @@
         <li>o <strong>Relatório de Inscritos</strong> (Tabela 2).</li>
       </ol>
       <p class="step-desc">Exporte ambos em <strong>.xlsx</strong>, sem alterar o conteúdo, e envie-os nos passos abaixo.</p>
+      <p class="step-desc"><strong>Ordem de cotas e Decreto Judiciário nº 527/2026:</strong> a ferramenta confere a classificação contra a sequência oficial de vagas reservadas (Decisão 11697384) e detecta automaticamente quando se aplicam as regras de reversão entre cotas do Decreto nº 527/2026 (<strong>§ 11</strong>: indígena &rarr; pretos e pardos; <strong>§ 12</strong>: sem indígenas nem pretos e pardos &rarr; PcD e, por último, ampla). Quando houver alteração, emite um alerta detalhado e permite escolher entre a <strong>classificação ajustada</strong> e a <strong>regra original</strong>. A reserva de Vulnerabilidade Social (2.1.4) vale apenas para editais de Ensino Médio.</p>
       <p class="step-desc"><strong>A unidade não lançou as notas na Fábrica de Provas</strong> e mandou a classificação só por PDF no SEI? No Passo 1, use <strong>Informar classificação manualmente</strong>: cole o texto da tabela ou preencha linha a linha (nome e nota são obrigatórios). O Relatório de Inscritos continua necessário — é dele que vêm a reserva, a inscrição que faltar e a data de nascimento para desempate (mais velho primeiro).</p>
     </div>
     <div class="step">
@@ -188,6 +189,8 @@
         <div class="stamp" id="p20StampBadge">OK</div>
         <div class="stamp-text" id="p20StampText"></div>
       </div>
+
+      <div id="p20RegraCotasWrap"></div>
 
       <div id="p20ResultArea">
         <p class="empty-hint">A tabela final aparecerá aqui após o processamento.</p>

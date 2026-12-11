@@ -108,6 +108,7 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 ```
 
 - Aviso flutuante temporário: `.fluxo-aviso`, que recebe `.aparece` para surgir e `.erro` para indicar falha. É controlado por uma função `avisar()` (ver [`core-api.md`](core-api.md)).
+- **Painel de regra de cotas (Decreto nº 527/2026, desde a v3.33):** `.regra-cotas-box` (gradação ouro `#fdf7ea`, borda esquerda `--gold`), com `.regra-cotas-tit`, `.regra-cotas-desc`, `.regra-cotas-lista`, `.regra-cotas-opcoes`, `.regra-cotas-opcao` (`.ativa` em `#e9f5f6` / `--teal`), `.regra-cotas-opcao-texto` e `.regra-cotas-nota`. Usado no Ponto 20 e no Hércules da Residência para alertar reversões entre cotas e oferecer a alternância entre classificação ajustada e regra original.
 
 ## Ações
 
@@ -127,6 +128,7 @@ Regras de cor e fonte: [`identidade-visual.md`](identidade-visual.md).
 <!-- Conferência de dados: mono, cabeçalho fixo, rolagem -->
 <div class="table-scroll"><table> <thead><tr><th>…</th></tr></thead> <tbody>…</tbody> </table></div>
 <!-- tr.unmatched destaca uma linha sem correspondência no cruzamento -->
+<!-- tr.cota-ajustada destaca em amarelo claro (#fdf7ea) linhas cuja posição mudou pela regra de cotas (só na tela, nunca copiado/exportado) -->
 
 <!-- Tabela "limpa" para colar no Word/Excel/Athos: borda 1pt preta -->
 <div class="simple-table-wrap"><table class="simple-table">…</table></div>

@@ -16,6 +16,7 @@
   const stampWrap = document.getElementById('p20StampWrap');
   const stampBadge = document.getElementById('p20StampBadge');
   const stampText = document.getElementById('p20StampText');
+  const regraCotasWrap = document.getElementById('p20RegraCotasWrap');
 
   const OUT_COLS = ["ORDEM","INSCRIÇÃO","NOME","NOTA","RESERVA"];
   // colunas efetivamente exibidas/exportadas — RESERVA é suprimida quando
@@ -28,6 +29,9 @@
   // o mesmo reconhecimento de todo o portal desde a v3.24.
 
   let outputRows = [];
+  // Estado do último processamento, para alternar entre a classificação
+  // ajustada (Decreto 527 / Decisão 11697384) e a regra original sem reler os arquivos.
+  let ultimoProcessamento = null;
 
   // Entrevistas dispensadas: texto publicado logo abaixo da tabela do edital.
   const semEntrevistaChk = document.getElementById('p20SemEntrevista');
@@ -170,6 +174,9 @@
     // Opcional: só usada para conferir FINAL = PROVA quando as entrevistas
     // foram dispensadas.
     const colProva = findCol(t1[0], ['PROVA']);
+    // Opcional: data de nascimento (usada no desempate de mérito ao conferir
+    // a ordem de cotas, como rede de segurança caso falte na Tabela 2).
+    const colNasc1 = findCol(t1[0], ['NASCIMENTO','DATA DE NASCIMENTO','DATA NASCIMENTO','DT NASCIMENTO','DT. NASCIMENTO']);
 
     if(!colClass || !colInsc1 || !colNome1 || !colFinal){
       alert('Não foi possível identificar as colunas obrigatórias da Tabela 1 (CLASSIFICAÇÃO, INSCRIÇÃO, NOME, FINAL). Colunas encontradas no arquivo: ' + Object.keys(t1[0]).join(', '));
@@ -199,7 +206,8 @@
         nome: r[colNome1],
         final: r[colFinal],
         prova: colProva ? r[colProva] : '',
-        reserva1: colReserva1 ? r[colReserva1] : ''
+        reserva1: colReserva1 ? r[colReserva1] : '',
+        nasc1: colNasc1 ? r[colNasc1] : ''
       });
     });
 
@@ -300,9 +308,142 @@
     }
 
     const filtered = lista.map((c,k) => ({
-      ordem: k + 1, insc: c.insc, nome: c.nome, final: c.final, reserva1: c.reserva1, match: c.match
+      ordem: k + 1, insc: c.insc, nome: c.nome, final: c.final, reserva1: c.reserva1, match: c.match, nasc: c.nasc
     }));
     return { filtered, reprovadosCount: 0, classErrors: [], info };
+  }
+
+  /* ---- Conferência de cotas (Decisão 11697384 + Decreto nº 527/2026) ----
+     Reconstrói a ordem de mérito de TODOS os classificados (nota FINAL
+     decrescente; no empate, candidato mais velho pela data de nascimento;
+     sem data, preserva a ordem de entrada) e compara as três ordens:
+       - decreto527: Decisão 11697384 + reversões dos §§ 11 e 12;
+       - original:   Decisão 11697384 sem reversão entre cotas;
+       - entrada:    ordem exatamente como veio na Tabela 1 ou digitação.
+     Só depois aplica o limite máximo de classificados (Passo 4), para que um
+     cotista que suba para dentro do limite não fique cortado antes da conta. */
+  function calcularClassificacaoCotas(todosCruzados, maxNum){
+    const cortar = arr => (maxNum === null) ? arr.slice() : arr.slice(0, maxNum);
+    const seqEnt = todosCruzados.map((c, i) => ({
+      vaga: i + 1, id: c.id, tipo: null, tipoTabela: null, lista: null,
+      revertida: false, reversaoEntreCotas: false, paragrafo: ''
+    }));
+    const topEnt = cortar(seqEnt);
+
+    if(!todosCruzados.length || todosCruzados.some(c => c.notaNum === null)){
+      return {
+        disponivel: false,
+        sequencias: { entrada: topEnt },
+        posicoes: { entrada: new Map(todosCruzados.map((c, i) => [c.id, i + 1])) },
+        modosDisponiveis: ['entrada'],
+        modoPadrao: 'entrada',
+        temEfeitoDecreto: false,
+        temDivergenciaCotaEntrada: false,
+        temParagrafo13: false,
+        reversoes: [],
+        mudancasDecVsOrig: [],
+        mudancasOrigVsEnt: [],
+        mudancasDecVsEnt: [],
+        casosParagrafo13: [],
+        empatesCotaSemData: []
+      };
+    }
+
+    // 1) lista de mérito (nota decrescente; no empate, mais velho primeiro)
+    const meritoLista = todosCruzados.slice().sort((a, b) => {
+      const diffNota = Math.round(b.notaNum * 1000) - Math.round(a.notaNum * 1000);
+      if(diffNota !== 0) return diffNota;
+      if(a.nasc && b.nasc && a.nasc.getTime() !== b.nasc.getTime()){
+        return a.nasc.getTime() - b.nasc.getTime();
+      }
+      return a.id - b.id;
+    });
+
+    // Empates de nota que envolvam cotista sem data de nascimento para todos:
+    // a ferramenta mantém a ordem relativa de entrada entre os empatados e
+    // avisa se houver reordenação de cotas.
+    const empatesCotaSemData = [];
+    let i = 0;
+    while(i < meritoLista.length){
+      let j = i + 1;
+      while(j < meritoLista.length && mesmaNota(meritoLista[j].notaNum, meritoLista[i].notaNum)) j++;
+      if(j - i > 1){
+        const bloco = meritoLista.slice(i, j);
+        if(bloco.some(c => c.codigos.length > 0)){
+          const faltaData = bloco.some(c => !c.nasc);
+          let mesmoDia = false;
+          if(!faltaData){
+            for(let k = 1; k < bloco.length; k++){
+              if(bloco[k].nasc.getTime() === bloco[k - 1].nasc.getTime()) mesmoDia = true;
+            }
+          }
+          if(faltaData || mesmoDia){
+            const detalhe = bloco.map(c => c.nome + (c.nasc ? ' (' + fmtData(c.nasc) + ')' : ' (sem nascimento)')).join(', ');
+            empatesCotaSemData.push('Nota ' + fmtNotaNum(bloco[0].notaNum) + ': ' + detalhe);
+          }
+        }
+      }
+      i = j;
+    }
+
+    const meritoIds = meritoLista.map(c => c.id);
+    const listas = {
+      N: meritoIds.filter(id => todosCruzados[id].codigos.indexOf('2.1.1') !== -1),
+      P: meritoIds.filter(id => todosCruzados[id].codigos.indexOf('2.1.2') !== -1),
+      I: meritoIds.filter(id => todosCruzados[id].codigos.indexOf('2.1.3') !== -1),
+      V: meritoIds.filter(id => todosCruzados[id].codigos.indexOf('2.1.4') !== -1)
+    };
+
+    const comp = TJPRCore.compararRegrasChamamento({ merito: meritoIds, listas, vsVale: true });
+    const topDec  = cortar(comp.decreto527.linhas);
+    const topOrig = cortar(comp.original.linhas);
+
+    const idsDec  = topDec.map(x => x.id);
+    const idsOrig = topOrig.map(x => x.id);
+    const idsEnt  = topEnt.map(x => x.id);
+
+    const mudDecVsOrig = TJPRCore.mudancasDeOrdem(idsOrig, idsDec);
+    const mudOrigVsEnt = TJPRCore.mudancasDeOrdem(idsEnt, idsOrig);
+    const mudDecVsEnt  = TJPRCore.mudancasDeOrdem(idsEnt, idsDec);
+
+    const temEfeitoDecreto = mudDecVsOrig.length > 0;
+    const temDivergenciaCotaEntrada = mudOrigVsEnt.some(m => todosCruzados[m.id].codigos.length > 0);
+    const temParagrafo13 = comp.casosParagrafo13.length > 0;
+
+    const posEntrada = new Map(todosCruzados.map((c, idx) => [c.id, idx + 1]));
+
+    let modosDisponiveis = ['entrada'];
+    let modoPadrao = 'entrada';
+    if(temEfeitoDecreto && temDivergenciaCotaEntrada){
+      modosDisponiveis = ['decreto527', 'original', 'entrada'];
+      modoPadrao = 'decreto527';
+    } else if(temEfeitoDecreto){
+      modosDisponiveis = ['decreto527', 'original'];
+      modoPadrao = 'decreto527';
+    } else if(temDivergenciaCotaEntrada){
+      modosDisponiveis = ['original', 'entrada'];
+      modoPadrao = 'original';
+    }
+
+    const limiteVis = topDec.length;
+    const reversoes = comp.reversoes.filter(r => r.posDecreto !== null && r.posDecreto <= limiteVis);
+
+    return {
+      disponivel: true,
+      sequencias: { decreto527: topDec, original: topOrig, entrada: topEnt },
+      posicoes: { decreto527: comp.posDecreto, original: comp.posOriginal, entrada: posEntrada },
+      modosDisponiveis,
+      modoPadrao,
+      temEfeitoDecreto,
+      temDivergenciaCotaEntrada,
+      temParagrafo13,
+      reversoes,
+      mudancasDecVsOrig: mudDecVsOrig,
+      mudancasOrigVsEnt: mudOrigVsEnt,
+      mudancasDecVsEnt: mudDecVsEnt,
+      casosParagrafo13: comp.casosParagrafo13,
+      empatesCotaSemData
+    };
   }
 
   async function processFiles(){
@@ -330,7 +471,8 @@
     const colInsc2 = findCol(t2[0], ['INSCRIÇÃO','INSCRICAO']);
     const colNome2 = findCol(t2[0], ['NOME']);
     const colReserva2 = findCol(t2[0], ['RESERVA ESPECIAL']);
-    // Só a classificação manual usa a data de nascimento (desempate).
+    // Data de nascimento: usada no desempate do modo manual e ao reconstruir
+    // a lista de mérito para conferência da ordem de cotas.
     const colNasc2 = findCol(t2[0], ['NASCIMENTO','DATA DE NASCIMENTO','DATA NASCIMENTO','DT NASCIMENTO','DT. NASCIMENTO']);
 
     if(!colInsc2 || !colNome2 || !colReserva2){
@@ -357,70 +499,146 @@
 
     // null = quantidade não informada: entram todos os classificados
     const maxNum = limiteInformado().valor;
-
-    // Entrevistas dispensadas: o aviso vai abaixo da tabela e, com a planilha
-    // da Fábrica, a nota FINAL de cada aprovado é conferida contra a da PROVA
-    // (uma FINAL calculada com entrevista zerada, por exemplo, viraria aviso).
-    // Na classificação manual a nota é a digitada — não há o que conferir.
     const semEntrevista = semEntrevistaChk.checked;
     const conferirProva = semEntrevista && !modoManual && base.temColProva;
-    let provaDivergencias = [];
-
-    let notaErrors = [];
     const totalDisponivel = filtered.length;
-    const limited = (maxNum === null) ? filtered.slice() : filtered.slice(0, maxNum);
 
-    let unmatched = [];
-    let reservaErrors = [];
-    let reservaDivergencias = [];
-
-    outputRows = limited.map(r => {
-      // a classificação manual já chega cruzada (ver classificadosManuais)
+    // Cruza TODOS os classificados com a Tabela 2 antes de aplicar o limite
+    // máximo, para que cotistas posicionados abaixo do corte (ex.: PcD em 5º
+    // subindo para 3º pelo § 12 quando o limite é 4) sejam considerados.
+    const todosCruzados = filtered.map((r, idx) => {
       let match = ('match' in r) ? r.match : null;
       if(!('match' in r)){
         match = lookupByInsc[normInscricao(r.insc)];
         if(!match) match = lookupByName[normName(r.nome)];
       }
-      if(!match) unmatched.push(r.nome);
 
       const notaResult = formatNota(r.final);
-      if(!notaResult.ok) notaErrors.push('Classificação ' + r.ordem + ' (' + r.nome + '): nota "' + notaResult.value + '" não numérica');
-      if(conferirProva && notaResult.ok){
-        const nFinal = parseFloat(String(r.final).trim().replace(',', '.'));
-        const nProva = parseFloat(String(r.prova === undefined || r.prova === null ? '' : r.prova).trim().replace(',', '.'));
+      const notaNum = (notaResult.ok && notaResult.value !== '')
+        ? parseFloat(String(r.final).trim().replace(',', '.'))
+        : null;
+
+      const nasc2 = (match && colNasc2) ? parseNascimento(match[colNasc2]) : null;
+      const nasc1 = r.nasc ? r.nasc : (r.nasc1 ? parseNascimento(r.nasc1) : null);
+      const nasc = nasc2 || nasc1;
+
+      const res2 = match ? mapReserva(match[colReserva2]) : { code:'', desconhecidos:[] };
+      const res1 = mapReserva(r.reserva1);
+      const reserva = res2.code || res1.code;
+      const codigos = reserva ? TJPRCore.reconhecerReserva(reserva).codigos : [];
+
+      return {
+        id: idx,
+        ordemEntrada: r.ordem,
+        insc: r.insc,
+        nome: String(r.nome || '').toUpperCase(),
+        finalRaw: r.final,
+        notaResult,
+        notaNum: (notaNum !== null && isFinite(notaNum)) ? notaNum : null,
+        prova: r.prova,
+        match,
+        nasc,
+        res1,
+        res2,
+        reserva,
+        codigos,
+        reserva1Raw: r.reserva1
+      };
+    });
+
+    const cotas = calcularClassificacaoCotas(todosCruzados, maxNum);
+
+    ultimoProcessamento = {
+      todosCruzados,
+      cotas,
+      modoAtivo: cotas.modoPadrao,
+      reprovadosCount: base.reprovadosCount,
+      classErrors: base.classErrors,
+      totalDisponivel,
+      maxNum,
+      rotT1,
+      modoManual,
+      manual: modoManual ? base.info : null,
+      semEntrevista,
+      conferirProva,
+      semColProva: semEntrevista && !modoManual && !base.temColProva
+    };
+
+    aplicarModoClassificacao(cotas.modoPadrao);
+  }
+
+  function aplicarModoClassificacao(modo){
+    if(!ultimoProcessamento) return;
+    ultimoProcessamento.modoAtivo = modo;
+    const p = ultimoProcessamento;
+    const cotas = p.cotas;
+    const seq = cotas.sequencias[modo] || cotas.sequencias.entrada;
+    const refBase = cotas.temEfeitoDecreto ? cotas.sequencias.original : cotas.sequencias.entrada;
+    const mudouIds = new Set(
+      (modo === 'entrada' || (modo === 'original' && cotas.temEfeitoDecreto))
+        ? []
+        : TJPRCore.mudancasDeOrdem(refBase.map(x => x.id), seq.map(x => x.id)).map(m => m.id)
+    );
+
+    const visiveisSet = new Set(seq.map(x => x.id));
+    let unmatched = [];
+    let notaErrors = [];
+    let provaDivergencias = [];
+    let reservaErrors = [];
+    let reservaDivergencias = [];
+    let candidatosVS = [];
+
+    outputRows = seq.map((slot, i) => {
+      const c = p.todosCruzados[slot.id];
+      const ordemExibida = (modo === 'entrada') ? c.ordemEntrada : (i + 1);
+      const rotulo = 'Classificação ' + ordemExibida + ' (' + c.nome + ')';
+
+      if(!c.match) unmatched.push(c.nome);
+      if(!c.notaResult.ok) notaErrors.push(rotulo + ': nota "' + c.notaResult.value + '" não numérica');
+
+      if(p.conferirProva && c.notaResult.ok){
+        const nFinal = parseFloat(String(c.finalRaw).trim().replace(',', '.'));
+        const nProva = parseFloat(String(c.prova === undefined || c.prova === null ? '' : c.prova).trim().replace(',', '.'));
         if(isNaN(nFinal) || isNaN(nProva) || !mesmaNota(nFinal, nProva)){
           const provaTxt = isNaN(nProva) ? '(em branco)' : fmtNotaNum(nProva);
-          provaDivergencias.push('Classificação ' + r.ordem + ' (' + r.nome + '): FINAL ' + (notaResult.value || '(em branco)') + ' × PROVA ' + provaTxt);
+          provaDivergencias.push(rotulo + ': FINAL ' + (c.notaResult.value || '(em branco)') + ' × PROVA ' + provaTxt);
         }
       }
 
-      const rotulo = 'Classificação ' + r.ordem + ' (' + r.nome + ')';
-      const res2 = match ? mapReserva(match[colReserva2]) : { code:'', desconhecidos:[] };
-      const res1 = mapReserva(r.reserva1);
+      c.res2.desconhecidos.forEach(d => reservaErrors.push(rotulo + ': valor de reserva não reconhecido na Tabela 2 — "' + d + '"'));
+      c.res1.desconhecidos.forEach(d => reservaErrors.push(rotulo + ': valor de reserva não reconhecido na ' + p.rotT1 + ' — "' + d + '"'));
 
-      res2.desconhecidos.forEach(d => reservaErrors.push(rotulo + ': valor de reserva não reconhecido na Tabela 2 — "' + d + '"'));
-      res1.desconhecidos.forEach(d => reservaErrors.push(rotulo + ': valor de reserva não reconhecido na ' + rotT1 + ' — "' + d + '"'));
+      const conferir = p.modoManual ? String(c.reserva1Raw || '').trim() !== '' : true;
+      if(c.match && conferir && c.res1.code !== c.res2.code){
+        reservaDivergencias.push(rotulo + ': ' + p.rotT1 + ' indica "' + (c.res1.code || '(nenhuma)') +
+          '" e Tabela 2 indica "' + (c.res2.code || '(nenhuma)') + '" — prevaleceu "' + (c.reserva || '(nenhuma)') + '"');
+      }
 
-      // Tabela 2 (Relatório de inscritos) é a fonte principal; a Tabela 1 serve
-      // de rede de segurança quando a inscrição não foi encontrada ou veio vazia.
-      // Na classificação manual, reserva em branco é "completar pela Tabela 2",
-      // não "nenhuma" — por isso só há divergência quando algo foi digitado.
-      const reserva = res2.code || res1.code;
-      const conferir = modoManual ? String(r.reserva1 || '').trim() !== '' : true;
-      if(match && conferir && res1.code !== res2.code){
-        reservaDivergencias.push(rotulo + ': ' + rotT1 + ' indica "' + (res1.code || '(nenhuma)') +
-          '" e Tabela 2 indica "' + (res2.code || '(nenhuma)') + '" — prevaleceu "' + (reserva || '(nenhuma)') + '"');
+      if(modo !== 'entrada' && slot.tipo === 'V' && slot.lista === 'V'){
+        candidatosVS.push('Vaga ' + slot.vaga + ' — ' + c.nome);
       }
 
       return {
-        "ORDEM": r.ordem,
-        "INSCRIÇÃO": r.insc,
-        "NOME": String(r.nome || '').toUpperCase(),
-        "NOTA": notaResult.value,
-        "RESERVA": reserva,
-        "_unmatched": !match
+        "ORDEM": ordemExibida,
+        "INSCRIÇÃO": c.insc,
+        "NOME": c.nome,
+        "NOTA": c.notaResult.value,
+        "RESERVA": c.reserva,
+        "_unmatched": !c.match,
+        "_mudouCota": mudouIds.has(slot.id)
       };
     });
+
+    // Candidatos fora do limite máximo cuja reserva não pôde ser conferida
+    // podem afetar o posicionamento por cotas — avisar sem silêncio.
+    const foraSemConf = [];
+    if(p.maxNum !== null){
+      p.todosCruzados.forEach(c => {
+        if(visiveisSet.has(c.id)) return;
+        if(!c.match) foraSemConf.push(c.nome + ' (sem correspondência na Tabela 2)');
+        else if(c.res2.desconhecidos.length) foraSemConf.push(c.nome + ' (reserva não reconhecida: "' + c.res2.desconhecidos.join(', ') + '")');
+      });
+    }
 
     // A coluna RESERVA só é suprimida quando está comprovadamente vazia: nenhum
     // aprovado cotista, todos os nomes cruzados com a Tabela 2, nenhum rótulo de
@@ -432,11 +650,27 @@
                              reservaErrors.length === 0 && reservaDivergencias.length === 0;
     activeCols = reservaSuprimida ? OUT_COLS.filter(c => c !== 'RESERVA') : OUT_COLS;
 
-    renderResults({ reprovadosCount: base.reprovadosCount, classErrors: base.classErrors, notaErrors, unmatched,
-                    totalDisponivel, maxNum, reservaSuprimida, reservaErrors, reservaDivergencias,
-                    rotT1, manual: modoManual ? base.info : null,
-                    semEntrevista, provaDivergencias,
-                    semColProva: semEntrevista && !modoManual && !base.temColProva });
+    renderResults({
+      reprovadosCount: p.reprovadosCount,
+      classErrors: p.classErrors,
+      notaErrors,
+      unmatched,
+      totalDisponivel: p.totalDisponivel,
+      maxNum: p.maxNum,
+      reservaSuprimida,
+      reservaErrors,
+      reservaDivergencias,
+      rotT1: p.rotT1,
+      manual: p.manual,
+      semEntrevista: p.semEntrevista,
+      provaDivergencias,
+      semColProva: p.semColProva,
+      cotas,
+      modoAtivo: modo,
+      candidatosVS,
+      foraSemConf,
+      todosCruzados: p.todosCruzados
+    });
   }
 
   // Lista de avisos no selo: título + até `limite` itens.
@@ -446,9 +680,149 @@
       (itens.length > limite ? '<li>… e mais ' + (itens.length - limite) + '</li>' : '') + '</ul>';
   }
 
+  function descreverMovimento(m, posAntesMap, posDepoisMap, maxNum, todosCruzados){
+    const c = todosCruzados[m.id];
+    const deReal = posAntesMap.get(m.id);
+    const paraReal = posDepoisMap.get(m.id);
+    let suf = '';
+    if(m.de === null && maxNum !== null) suf = ' (entrou no limite de ' + maxNum + ')';
+    else if(m.para === null && maxNum !== null) suf = ' (saiu do limite de ' + maxNum + ')';
+    const resTxt = c.reserva ? ' [' + c.reserva + ']' : '';
+    return c.nome + resTxt + ': ' + deReal + 'ª → ' + paraReal + 'ª' + suf;
+  }
+
+  function renderPainelRegraCotas(info){
+    if(!regraCotasWrap) return;
+    const cotas = info.cotas;
+    const temCaixa = cotas && (cotas.temEfeitoDecreto || cotas.temDivergenciaCotaEntrada || cotas.temParagrafo13);
+    if(!temCaixa){
+      regraCotasWrap.innerHTML = '';
+      return;
+    }
+
+    const todos = info.todosCruzados;
+    const rotEnt = info.manual ? 'Ordem informada manualmente' : 'Ordem original da Tabela 1';
+    let h = '<div class="regra-cotas-box">';
+
+    if(cotas.temEfeitoDecreto){
+      h += '<p class="regra-cotas-tit">Atenção — regra de reversão de cotas (Decreto Judiciário nº 527/2026)</p>';
+      h += '<p class="regra-cotas-desc">Foram detectados candidatos enquadrados nas novas regras de reversão entre vagas reservadas '
+        + '(<strong>§ 11</strong>: indígena &rarr; pretos e pardos; <strong>§ 12</strong>: sem indígenas nem pretos e pardos &rarr; PcD e, por último, ampla). '
+        + 'Escolha abaixo qual classificação deseja gerar:</p>';
+
+      const revComEfeito = cotas.reversoes.filter(r => r.posOriginal !== r.posDecreto);
+      const revLista = revComEfeito.length ? revComEfeito : cotas.reversoes;
+      if(revLista.length){
+        h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Reversões aplicadas pelo Decreto nº 527/2026:</strong></p>';
+        h += '<ul class="regra-cotas-lista">';
+        revLista.slice(0, 12).forEach(r => {
+          const c = todos[r.id];
+          const de = TJPRCore.ROTULO_TIPO_VAGA[r.tipo] || r.tipo;
+          const para = TJPRCore.ROTULO_TIPO_VAGA[r.lista] || r.lista;
+          const mov = (r.posOriginal && r.posDecreto && r.posOriginal !== r.posDecreto)
+            ? ' — ' + c.nome + ' (' + r.posOriginal + 'ª → ' + r.posDecreto + 'ª)'
+            : ' — ' + c.nome + ' (mantida na ' + r.posDecreto + 'ª)';
+          h += '<li>Vaga ' + r.vaga + ' (' + escapeHtml(de) + ' → ' + escapeHtml(para) + ', ' + escapeHtml(r.paragrafo) + ')' + escapeHtml(mov) + '</li>';
+        });
+        if(revLista.length > 12) h += '<li>… e mais ' + (revLista.length - 12) + ' reversão(ões)</li>';
+        h += '</ul>';
+      }
+
+      const muds = cotas.mudancasDecVsOrig;
+      const subiram = muds.filter(m => {
+        const d = cotas.posicoes.original.get(m.id), p = cotas.posicoes.decreto527.get(m.id);
+        return d && p && p < d;
+      });
+      const outros = muds.filter(m => subiram.indexOf(m) === -1);
+      h += '<p class="regra-cotas-desc" style="margin-bottom:4px;"><strong>Alterações em relação à regra original (' + muds.length + ' candidato(s)):</strong></p>';
+      h += '<ul class="regra-cotas-lista">';
+      subiram.concat(outros).slice(0, 10).forEach(m => {
+        h += '<li>' + escapeHtml(descreverMovimento(m, cotas.posicoes.original, cotas.posicoes.decreto527, info.maxNum, todos)) + '</li>';
+      });
+      if(muds.length > 10) h += '<li>… e mais ' + (muds.length - 10) + ' candidato(s)</li>';
+      h += '</ul>';
+
+      if(cotas.temDivergenciaCotaEntrada){
+        h += '<p class="regra-cotas-desc"><strong>Observação:</strong> a ordem da ' + escapeHtml(info.rotT1)
+          + ' também divergia da sequência de cotas da Decisão 11697384 (por exemplo, candidato cotista identificado apenas na Tabela 2).</p>';
+      }
+    } else if(cotas.temDivergenciaCotaEntrada){
+      h += '<p class="regra-cotas-tit">Atenção — ordem das vagas reservadas (Decisão 11697384)</p>';
+      h += '<p class="regra-cotas-desc">A ordem da ' + escapeHtml(info.rotT1)
+        + ' não posiciona os candidatos cotistas conforme a sequência oficial de vagas reservadas (por exemplo, candidato marcado como cotista apenas na Tabela 2 ou lista em ordem de mérito). '
+        + 'As reversões novas do Decreto nº 527/2026 não alteraram este caso, mas você pode usar a ordem corrigida pelas cotas ou manter a ordem original de entrada:</p>';
+      const muds = cotas.mudancasOrigVsEnt;
+      h += '<ul class="regra-cotas-lista">';
+      muds.slice(0, 10).forEach(m => {
+        h += '<li>' + escapeHtml(descreverMovimento(m, cotas.posicoes.entrada, cotas.posicoes.original, info.maxNum, todos)) + '</li>';
+      });
+      if(muds.length > 10) h += '<li>… e mais ' + (muds.length - 10) + ' candidato(s)</li>';
+      h += '</ul>';
+    } else {
+      h += '<p class="regra-cotas-tit">Atenção — regra de reversão de cotas (Decreto Judiciário nº 527/2026)</p>';
+    }
+
+    if(cotas.modosDisponiveis.length > 1){
+      const descOpcoes = {
+        decreto527: {
+          tit: 'Classificação ajustada (Decreto nº 527/2026)',
+          sub: 'Aplica a sequência de vagas reservadas com as reversões entre cotas dos §§ 11 e 12.'
+        },
+        original: cotas.temEfeitoDecreto
+          ? {
+              tit: 'Regra original (sem reversão entre cotas)',
+              sub: 'Vagas reservadas sem candidato revertem direto para a ampla concorrência (Decisão 11697384).'
+            }
+          : {
+              tit: 'Classificação ajustada pelas cotas (Decisão 11697384)',
+              sub: 'Posiciona os cotistas identificados na Tabela 2 nas vagas reservadas correspondentes.'
+            },
+        entrada: {
+          tit: rotEnt,
+          sub: 'Mantém exatamente a ordem recebida, sem reposicionar candidatos pelas cotas.'
+        }
+      };
+
+      h += '<div class="regra-cotas-opcoes" role="radiogroup" aria-label="Regra de classificação das cotas">';
+      cotas.modosDisponiveis.forEach(m => {
+        const ativa = info.modoAtivo === m;
+        const d = descOpcoes[m];
+        h += '<label class="regra-cotas-opcao' + (ativa ? ' ativa' : '') + '">'
+          + '<input type="radio" name="p20RegraCotas" value="' + m + '"' + (ativa ? ' checked' : '') + '>'
+          + '<span class="regra-cotas-opcao-texto"><strong>' + escapeHtml(d.tit) + '</strong>'
+          + escapeHtml(d.sub) + '</span></label>';
+      });
+      h += '</div>';
+
+      if(info.modoAtivo === 'decreto527' || (info.modoAtivo === 'original' && !cotas.temEfeitoDecreto)){
+        h += '<p class="regra-cotas-nota">As linhas destacadas em amarelo na tabela abaixo mudaram de posição (o destaque aparece só na tela, não vai para a cópia nem para o CSV).</p>';
+      }
+    }
+
+    if(cotas.temParagrafo13){
+      const vagasTxt = cotas.casosParagrafo13.slice(0, 8).map(c => 'vaga ' + c.vaga).join(', ');
+      h += '<p class="regra-cotas-desc" style="margin-top:' + (cotas.modosDisponiveis.length > 1 ? '12px' : '0') + ';margin-bottom:0;">'
+        + '<strong style="color:var(--stamp-red)">Atenção (§ 13 do Decreto nº 527/2026):</strong> faltaram candidatos na ampla concorrência para todas as vagas Gerais ('
+        + escapeHtml(vagasTxt) + (cotas.casosParagrafo13.length > 8 ? '…' : '')
+        + '). A ferramenta apenas alerta e não reordena automaticamente.</p>';
+    }
+
+    h += '</div>';
+    regraCotasWrap.innerHTML = h;
+
+    Array.prototype.forEach.call(regraCotasWrap.querySelectorAll('input[name="p20RegraCotas"]'), function(inp){
+      inp.addEventListener('change', function(){
+        if(!inp.checked || !ultimoProcessamento) return;
+        if(inp.value === ultimoProcessamento.modoAtivo) return;
+        aplicarModoClassificacao(inp.value);
+      });
+    });
+  }
+
   function renderResults(info){
     stampWrap.classList.add('show');
     const m = info.manual;
+    const cotas = info.cotas;
     const origem = m ? 'da classificação manual' : 'da Tabela 1';
     // Quantidade em branco não é erro, mas pede conferência: a lista saiu com
     // todo mundo, e é fácil não ser essa a intenção.
@@ -457,10 +831,13 @@
       + info.totalDisponivel + '</strong> candidato(s) classificado(s) ' + origem + '. Confira se é isso mesmo.';
     const temAvisoManual = !!m && (m.inscDivergencias.length > 0 || m.ordemErros.length > 0 ||
                                    m.desempates.length > 0 || m.empatesSemData.length > 0);
+    const temAvisoCotas = !!cotas && (cotas.temEfeitoDecreto || cotas.temDivergenciaCotaEntrada || cotas.temParagrafo13);
+    const temEmpateCotaSemData = !m && info.modoAtivo !== 'entrada' && cotas && cotas.empatesCotaSemData.length > 0;
     const temAviso = info.unmatched.length > 0 || info.classErrors.length > 0 || info.notaErrors.length > 0 ||
                      info.reservaErrors.length > 0 || info.reservaDivergencias.length > 0 ||
                      (!semLimite && info.totalDisponivel < info.maxNum) || temAvisoManual ||
-                     info.provaDivergencias.length > 0 || info.semColProva;
+                     info.provaDivergencias.length > 0 || info.semColProva ||
+                     temAvisoCotas || temEmpateCotaSemData || info.foraSemConf.length > 0;
 
     // Informações da classificação manual que não exigem correção — saem
     // tanto no selo CONFERIDO quanto no REVISAR.
@@ -476,6 +853,9 @@
     const prefixo = m ? '<strong>Classificação informada manualmente.</strong> ' : '';
     if(info.semEntrevista){
       infoManual += '<br>Entrevistas dispensadas — o aviso foi incluído abaixo da tabela (na prévia e no “Copiar tabela”).';
+    }
+    if(info.candidatosVS && info.candidatosVS.length > 0){
+      infoManual += listaAviso('Lembrete — ' + info.candidatosVS.length + ' candidato(s) posicionado(s) em vaga de Vulnerabilidade Social (2.1.4; vale apenas para editais de Ensino Médio):', info.candidatosVS);
     }
 
     if(!temAviso){
@@ -502,6 +882,30 @@
       }
       if(info.reservaSuprimida){
         html += '<br>Nenhum candidato aprovado é cotista — a coluna RESERVA, vazia, foi suprimida da tabela final.';
+      }
+      if(cotas && cotas.temEfeitoDecreto){
+        const modoResumo = info.modoAtivo === 'decreto527'
+          ? 'Classificação ajustada pelo Decreto nº 527/2026 aplicada'
+          : (info.modoAtivo === 'original'
+              ? 'Regra original selecionada (sem as reversões do Decreto nº 527/2026)'
+              : 'Ordem original de entrada selecionada');
+        html += '<br><strong style="color:var(--stamp-red)">Regra de reversão de cotas (Decreto nº 527/2026)</strong> — '
+          + escapeHtml(modoResumo) + '. Veja o detalhamento e escolha a opção desejada no quadro logo abaixo.';
+      } else if(cotas && cotas.temDivergenciaCotaEntrada){
+        const modoResumo = info.modoAtivo === 'original'
+          ? 'Classificação ajustada pela sequência de cotas (Decisão 11697384)'
+          : 'Ordem original de entrada mantida';
+        html += '<br><strong style="color:var(--stamp-red)">Ordem de cotas diferente da ' + escapeHtml(info.rotT1) + '</strong> — '
+          + escapeHtml(modoResumo) + '. Veja o detalhamento e alterne a opção no quadro logo abaixo.';
+      }
+      if(cotas && cotas.temParagrafo13){
+        html += '<br><strong style="color:var(--stamp-red)">Possível caso do § 13 (Decreto nº 527/2026)</strong> — veja o quadro abaixo (nenhuma reordenação automática foi aplicada).';
+      }
+      if(temEmpateCotaSemData){
+        html += listaAviso('<strong style="color:var(--stamp-red)">' + cotas.empatesCotaSemData.length + ' empate(s) de nota envolvendo cotista sem data de nascimento para todos</strong> — mantida a ordem relativa de entrada entre os empatados; confira:', cotas.empatesCotaSemData);
+      }
+      if(info.foraSemConf && info.foraSemConf.length > 0){
+        html += listaAviso('<strong style="color:var(--stamp-red)">' + info.foraSemConf.length + ' candidato(s) fora do limite de ' + info.maxNum + ' sem conferência completa da reserva</strong> — se algum for cotista, a ordem das vagas reservadas pode mudar:', info.foraSemConf);
       }
       if(m && m.desempates.length > 0){
         html += listaAviso('<strong style="color:var(--stamp-red)">' + m.desempates.length + ' empate(s) de nota desempatado(s) pelo mais velho</strong> — a ordem informada foi ajustada, confira:', m.desempates);
@@ -540,11 +944,16 @@
       stampText.innerHTML = html;
     }
 
+    renderPainelRegraCotas(info);
+
     let html = '<div class="simple-table-wrap"><table class="simple-table"><thead><tr>' +
       activeCols.map(c => '<th>'+escapeHtml(c)+'</th>').join('') +
       '</tr></thead><tbody>';
     outputRows.forEach(r => {
-      html += '<tr' + (r._unmatched ? ' class="p20-unmatched"' : '') + '>' +
+      const cls = [];
+      if(r._unmatched) cls.push('p20-unmatched');
+      if(r._mudouCota) cls.push('cota-ajustada');
+      html += '<tr' + (cls.length ? ' class="' + cls.join(' ') + '"' : '') + '>' +
         activeCols.map(c => '<td>'+escapeHtml(r[c] === undefined || r[c] === null ? '' : r[c])+'</td>').join('') +
         '</tr>';
     });
@@ -1157,4 +1566,6 @@
       }
     });
   }
+  // Exposto para testes automatizados e depuração (mesmo padrão do Edital).
+  window.__P20_TEST__ = { calcularClassificacaoCotas };
 })();

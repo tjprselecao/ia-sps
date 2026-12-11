@@ -163,6 +163,188 @@ window.TJPRCore = (function(){
     return r ? r.residencia : null;
   }
 
+  /* ------------------------------------------------------------------------
+     Ordem de chamamento das vagas (Decisão 11697384) e reversão das vagas
+     reservadas — uma única implementação para o estágio (Ponto 20) e para a
+     Residência (arquivo do Hércules), desde a v3.33.
+
+     Vagas 1 a 100, num padrão que se repete depois da 100 (47 Geral, 30
+     Negros, 10 PcD, 10 VS, 3 Indígenas):
+       G = Geral (ampla), N = Negros (pretos e pardos, 2.1.1),
+       P = PcD (2.1.2), I = Indígenas (2.1.3), V = VS (2.1.4).
+     A VS só vale em edital de Ensino Médio; nos demais, a vaga V é Geral.
+
+     Duas regras de reversão, para quando a lista da cota da vaga acabou:
+       'original'   (até a v3.32) a vaga vai para a ampla;
+       'decreto527' (Decreto Judiciário nº 527, de 24/09/2026)
+                    § 11 indígena sem candidato -> pretos e pardos;
+                    § 12 sem indígenas nem pretos e pardos -> PcD e, por
+                         último, ampla;
+                    PcD e VS não mudaram: sem candidato, vão para a ampla.
+     §§ 9 e 10 (indígenas <-> quilombolas) não se aplicam: o TJPR não tem
+     reserva para quilombolas nos editais atuais.
+     § 13 (faltam aprovados na ampla -> vagas para pretos e pardos,
+     indígenas e quilombolas, com proporcionalidade) NÃO reordena nada: por
+     decisão do usuário, o caso só é apontado (`casosParagrafo13`). Na prática
+     não acontece, porque todo aprovado também está na lista de mérito.
+     ------------------------------------------------------------------------ */
+  const ORDEM_VAGAS = (
+    'GGNGPNVGNI' + 'PVNGGGNGGN' + 'PVGNGGNGGN' + 'PVGNGGNGGN' + 'PVGNIGNGGN' +
+    'PVGNGGNGGN' + 'PVGNGGNGGN' + 'PVNGGNGGNI' + 'PVNGGGNGGN' + 'PVGNGGNGGN'
+  ).split('');
+
+  function tipoDaVaga(n){ return ORDEM_VAGAS[(n - 1) % ORDEM_VAGAS.length]; }
+
+  const ROTULO_TIPO_VAGA = { G:'Geral', N:'Negros', P:'PcD', I:'Indígenas', V:'VS' };
+
+  // Listas que atendem cada tipo de vaga, em ordem de tentativa.
+  const REVERSAO_VAGAS = {
+    original:   { G:['G'], N:['N','G'],     P:['P','G'], I:['I','G'],         V:['V','G'] },
+    decreto527: { G:['G'], N:['N','P','G'], P:['P','G'], I:['I','N','P','G'], V:['V','G'] }
+  };
+
+  // Parágrafo do Decreto 527 quando a vaga reverte para OUTRA COTA
+  // (os casos que a regra original resolveria de outro jeito, jogando direto
+  // para a ampla). Reversão final para 'G' já acontecia na regra original.
+  function paragrafoDaReversao(tipo, lista){
+    if(tipo === 'I' && lista === 'N') return '§ 11';
+    if((tipo === 'I' || tipo === 'N') && lista === 'P') return '§ 12';
+    return '';
+  }
+
+  /* Monta a ordem de chamamento.
+       opcoes.merito  ids de TODOS os candidatos, em ordem de mérito (é a
+                      lista que atende as vagas Gerais)
+       opcoes.listas  { N:[ids], P:[ids], I:[ids], V:[ids] }, cada uma em
+                      ordem de mérito
+       opcoes.vsVale  true só em edital de Ensino Médio
+       opcoes.regra   'decreto527' (padrão) ou 'original'
+     Devolve { linhas, naoPosicionados, casosParagrafo13 }, com
+       linhas[i] = { vaga, tipo, tipoTabela, id, lista, revertida,
+                     reversaoEntreCotas, paragrafo }
+         tipoTabela          tipo da vaga na tabela da Decisão 11697384
+         tipo                tipo efetivo ('V' vira 'G' quando a VS não vale)
+         lista               lista que forneceu o candidato
+         revertida           a vaga de cota foi para outra lista
+         reversaoEntreCotas  true quando o Decreto 527 desviou para outra cota
+         paragrafo           '§ 11' / '§ 12' quando houve reversão entre cotas
+     Cada id aparece uma única vez; quem já entrou por uma vaga é pulado nas
+     outras listas, então vale sempre a posição mais vantajosa. */
+  function montarOrdemChamamento(opcoes){
+    const nomeRegra = opcoes.regra || 'decreto527';
+    const regra = REVERSAO_VAGAS[nomeRegra];
+    const listas = { G: opcoes.merito || [] };
+    ['N','P','I','V'].forEach(k => { listas[k] = (opcoes.listas && opcoes.listas[k]) || []; });
+    const todos = new Set();
+    Object.keys(listas).forEach(k => listas[k].forEach(id => todos.add(id)));
+
+    const alocados = new Set();
+    const cursor = { G:0, N:0, P:0, I:0, V:0 };
+    function proximo(k){
+      const l = listas[k];
+      while(cursor[k] < l.length){
+        if(!alocados.has(l[cursor[k]])) return l[cursor[k]];
+        cursor[k]++;
+      }
+      return null;
+    }
+    function restantes(){
+      const r = {};
+      ['N','P','I','V'].forEach(k => {
+        const n = listas[k].filter(id => !alocados.has(id)).length;
+        if(n) r[k] = n;
+      });
+      return r;
+    }
+
+    const linhas = [];
+    const casosParagrafo13 = [];
+    const limite = todos.size * 4 + 200;     // trava contra laço infinito
+    let vaga = 1;
+    while(alocados.size < todos.size && vaga <= limite){
+      const tipoTabela = tipoDaVaga(vaga);
+      const tipo = (tipoTabela === 'V' && !opcoes.vsVale) ? 'G' : tipoTabela;
+      let id = null, lista = null;
+      for(const k of regra[tipo]){
+        id = proximo(k);
+        if(id !== null){ lista = k; break; }
+      }
+      if(id === null){
+        // vaga Geral sem ninguém na lista de mérito, mas com cotista ainda
+        // sem vaga: é o cenário do § 13 — só apontado, nunca reordenado
+        const r = restantes();
+        if(tipo === 'G' && Object.keys(r).length) casosParagrafo13.push({ vaga, restantes:r });
+        vaga++;
+        continue;
+      }
+      alocados.add(id);
+      const paragrafo = nomeRegra === 'decreto527' ? paragrafoDaReversao(tipo, lista) : '';
+      linhas.push({
+        vaga, tipo, tipoTabela, id, lista,
+        revertida: lista !== tipo,
+        reversaoEntreCotas: paragrafo !== '',
+        paragrafo
+      });
+      vaga++;
+    }
+    const naoPosicionados = Array.from(todos).filter(id => !alocados.has(id));
+    return { linhas, naoPosicionados, casosParagrafo13 };
+  }
+
+  // Compara duas ordens (arrays de ids) e devolve quem mudou de posição:
+  // [{ id, de, para }] com posições a partir de 1 (de/para = null se o id
+  // não está numa das ordens), na ordem da segunda lista.
+  function mudancasDeOrdem(antes, depois){
+    const pos = new Map();
+    antes.forEach((id, i) => pos.set(id, i + 1));
+    const mud = [];
+    depois.forEach((id, i) => {
+      const de = pos.has(id) ? pos.get(id) : null;
+      if(de !== i + 1) mud.push({ id, de, para: i + 1 });
+    });
+    antes.forEach(id => { if(depois.indexOf(id) === -1) mud.push({ id, de: pos.get(id), para: null }); });
+    return mud;
+  }
+
+  // Roda as duas regras (original e Decreto 527) sobre os mesmos candidatos e
+  // devolve o comparativo pronto para alerta e alternância na interface.
+  function compararRegrasChamamento(opcoes){
+    const base = { merito: opcoes.merito, listas: opcoes.listas, vsVale: !!opcoes.vsVale };
+    const original   = montarOrdemChamamento(Object.assign({}, base, { regra: 'original' }));
+    const decreto527 = montarOrdemChamamento(Object.assign({}, base, { regra: 'decreto527' }));
+
+    const idsOrig = original.linhas.map(l => l.id);
+    const idsDec  = decreto527.linhas.map(l => l.id);
+    const posOriginal = new Map();
+    idsOrig.forEach((id, i) => posOriginal.set(id, i + 1));
+    const posDecreto = new Map();
+    idsDec.forEach((id, i) => posDecreto.set(id, i + 1));
+
+    const mudancas = mudancasDeOrdem(idsOrig, idsDec);
+    const reversoes = decreto527.linhas
+      .filter(l => l.reversaoEntreCotas)
+      .map(l => ({
+        vaga: l.vaga,
+        tipo: l.tipo,
+        lista: l.lista,
+        paragrafo: l.paragrafo,
+        id: l.id,
+        posOriginal: posOriginal.has(l.id) ? posOriginal.get(l.id) : null,
+        posDecreto: posDecreto.has(l.id) ? posDecreto.get(l.id) : null
+      }));
+
+    return {
+      original,
+      decreto527,
+      mudancas,
+      reversoes,
+      posOriginal,
+      posDecreto,
+      temEfeitoDecreto: mudancas.length > 0,
+      casosParagrafo13: decreto527.casosParagrafo13
+    };
+  }
+
   // Monta um HTML de tabela "limpo" (sem font-family, sem font-size, sem cor)
   // para uso exclusivo na área de transferência. Usa <td> em vez de <th> no
   // cabeçalho porque Word/Excel reconhecem <th> como linha de cabeçalho e
@@ -399,6 +581,8 @@ window.TJPRCore = (function(){
     escapeHtml, csvEscape, normName, detectDelimiter, parseCSV,
     buildCleanTableHTML, buildTSV, copyTableToClipboard, pdfToText,
     seletorHora, fecharSeletorHora,
-    RESERVAS, reconhecerReserva, colunaHercules, grupoResidencia
+    RESERVAS, reconhecerReserva, colunaHercules, grupoResidencia,
+    ORDEM_VAGAS, tipoDaVaga, ROTULO_TIPO_VAGA, REVERSAO_VAGAS,
+    montarOrdemChamamento, mudancasDeOrdem, compararRegrasChamamento
   };
 })();

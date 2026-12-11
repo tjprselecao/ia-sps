@@ -16,6 +16,12 @@
    em diante são escritas à mão, junto com o commit da versão. */
 
 const CHANGELOG = [
+  { v:"3.33", data:"2026-12-11", titulo:"Ponto 20 e Hércules da Residência: reversão de vagas reservadas (Decreto nº 527/2026)",
+    itens:["Quando faltam candidatos indígenas, as vagas reservadas remanescentes passam a reverter para pessoas pretas ou pardas (§ 11); sem indígenas nem pretos e pardos, revertem para PcD e, por último, para a ampla concorrência (§ 12). Vagas de PcD e VS sem candidato continuam indo para a ampla.",
+           "Sempre que a regra nova alterar alguma classificação — no Ponto 20 (estágio) ou no arquivo do Hércules (Residência) —, a ferramenta emite um alerta com cada vaga revertida e cada posição alterada, aplica a \"Classificação ajustada (Decreto nº 527/2026)\" e permite alternar na hora para a \"Regra original (sem reversão entre cotas)\".",
+           "No Ponto 20, a ordem de cotas passa a ser conferida sobre todos os classificados antes do corte da quantidade máxima e avisa quando a ordem da Tabela 1 ou da digitação manual divergir da sequência de cotas (por exemplo, candidato cotista identificado apenas no Relatório de Inscritos).",
+           "A sequência oficial de 100 vagas (Decisão 11697384) foi unificada no portal e corrigida nas vagas 9, 79, 90 e 97 (Negros), fechando os 30% previstos. Eventual falta de candidatos na ampla (§ 13) gera apenas alerta, sem reordenação automática.",
+           "Cópia congelada da versão 3.32.3 preservada em backup/pre-decreto-527/ para consulta ou rollback."] },
   { v:"3.32.3", data:"2026-12-10", titulo:"Portal: versões anteriores reunidas na branch principal do repositório",
     itens:["Nada muda no uso das ferramentas. A cópia principal do repositório foi atualizada com todas as versões publicadas até aqui, e a documentação de manutenção registra isso."] },
   { v:"3.32.2", data:"2026-12-10", titulo:"Portal: publicação pelo Git e documentação de manutenção atualizada",
